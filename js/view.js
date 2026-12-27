@@ -1,15 +1,24 @@
 // 전투 상태를 보고 캐릭터의 자세를 고르고 화면에 옮긴다.
 import * as T from '../vendor/three.module.min.js';
-import { BONES, N, compile, lerpPose, sample, solve, makeRig, SK } from './anim.js';
-import { clipFor, poseFor, winFor, throwFor } from './clips.js';
-import { buildCharacter } from './model.js';
+import { N, compile, lerpPose, sample } from './anim.js';
+import { clipFor, poseFor, winFor, throwFor, FEEL } from './clips.js';
+import { buildHuman } from './human.js';
+import { WEAR } from './wear.js';
 const V = T.Vector3, F = 18, ss = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const BLEND = { hit: 3, bstun: 3, air: 4, move: 1, splat: 3, down: 6, parry: 4, script: 1, step: 5, dash: 4, bdash: 4, jump: 4, land: 3, guard: 4 };
 
 export class FighterView {
-  constructor(c, alt) {
-    this.c = c; this.st = compile({}, c.stance); this.m = buildCharacter(c, alt); this.rig = makeRig(); this.cur = Float32Array.from(this.st); this.from = Float32Array.from(this.st); this.out = new Float32Array(N); this.anim = -1; this.bt = 9; this.head = 0; this.walk = 0;
-    this.pos = new V(); this.prev = new V(); this.tips = {}; for (const k in this.rig.tip) this.tips[k] = new V(); this.back = new V(); this.time = Math.random() * 9; this.flash = 0; this.group = new T.Group(); this.group.add(this.m.root, this.m.free); this.lastState = '';
+  constructor(c, alt, human, toon = 1) {
+    this.c = c; this.st = compile({}, c.stance); this.m = buildHuman(human, WEAR[c.id][alt], toon); this.rig = this.m.rig; this.op = {}; this.feel = null; this.mouth = 0; this.cur = Float32Array.from(this.st); this.from = Float32Array.from(this.st); this.out = new Float32Array(N); this.anim = -1; this.bt = 9; this.head = 0; this.walk = 0; this.cork = 0;
+    this.pos = new V(); this.prev = new V(); this.tips = {}; for (const k in this.rig.tip) this.tips[k] = new V(); this.back = new V(); this.time = Math.random() * 9; this.flash = 0; this.group = new T.Group(); this.group.add(this.m.root); this.lastState = '';
+  }
+  idle(o, k) { // 무술마다 다른 기본 움직임
+    const st = this.st; o.set(st); const id = this.c.idle;
+    if (id === 'ginga') { const a = k * 4.1, u = Math.sin(a), A = this.P('gM'), B = this.P(u > 0 ? 'gA' : 'gB'), q = Math.abs(u) ** .75; lerpPose(A, B, q, o); return; }
+    if (id === 'hop' || id === 'box') { const w = id === 'box' ? 8.2 : 7.4, s = Math.abs(Math.sin(k * w * .5)), h = id === 'box' ? .022 : .04; this.bob(o, s * h - .02, Math.sin(k * w * .25) * .035); o[F + 1] += Math.max(0, s - .35) * h * 1.1; o[F + 4] += Math.max(0, s - .25) * h * 1.3; o[7] += Math.sin(k * w * .25) * (id === 'box' ? 5 : 2); o[3] += Math.sin(k * w * .25 + 1) * 4; o[13] += Math.sin(k * w * .5) * .016; o[16] += Math.cos(k * w * .5) * .016; return; }
+    if (id === 'ram') { const a = k * 4.4, u = Math.max(0, Math.sin(a)); this.bob(o, Math.sin(a * 2) * .008 - .008, Math.sin(a) * -.035); o[F + 1] += u * u * .1; o[13] += Math.sin(a * 2) * .02; o[16] -= Math.sin(a * 2) * .02; return; }
+    if (id === 'flow') { const a = k * 1.7; this.bob(o, Math.sin(a) * .018 - .012, Math.cos(a) * .03); o[12] += Math.cos(a) * .06; o[13] += Math.sin(a) * .07; o[15] -= Math.cos(a) * .05; o[16] -= Math.sin(a) * .06; o[3] += Math.sin(a) * 6; return; }
+    const a = k * 2.5; this.bob(o, Math.sin(a * 2) * .012 - .01, Math.sin(a) * .03); o[7] += Math.sin(a) * 5; o[6] += Math.sin(a * 2) * 2; o[12] += Math.sin(a) * .05; o[15] -= Math.sin(a) * .05; o[13] += Math.cos(a) * .04; o[16] -= Math.cos(a) * .04;
   }
   P(n) { return poseFor(n, this.c.stance); }
   bob(o, dy, dx = 0) { o[1] += dy; o[F + 1] -= dy; o[F + 4] -= dy; if (dx) { const y = o[3] * Math.PI / 180; o[0] += dx; for (const i of [F, F + 3]) { o[i] -= dx * Math.cos(y); o[i + 2] += dx * Math.sin(y); } } }
@@ -30,11 +39,11 @@ export class FighterView {
       case 'bstun': lerpPose(P(f.low ? 'blockLHit' : 'blockHit'), P(f.low ? 'blockL' : 'block'), ss(t / f.dur), o); break;
       case 'parry': lerpPose(P('parry'), st, ss((t - 8) / 12), o); break;
       case 'jump': if (t < 5 && f.y < .02) o.set(P('squat')); else lerpPose(P('jumpU'), P('jumpD'), ss(.5 - f.vy * 5), o); break;
-      case 'land': o.set(P('squat')); break;
+      case 'land': o.set(P('squat')); break; case 'face': o.set(P('face')); break;
       case 'move': { const m = f.move, [s, a, r] = m.f, ph = t < s ? t / s : t < s + a ? 1 + (t - s) / a : 2 + Math.min(1, (t - s - a) / r); sample(clipFor(m.c, this.c.stance), ph, this.from, m.cr ? P('crouch') : f.y > .02 ? P('jumpD') : st, 3, o); return true; }
       case 'hit': { const h = P(f.react), e = f.react === 'crum' ? .75 : .45; lerpPose(h, st, ss((t / f.dur - e) / (1 - e)), o); if (f.react === 'stag') { o[7] += Math.sin(t * .3) * 6; } break; }
       case 'splat': lerpPose(P('splat'), P('splat2'), ss((t - 18) / 20), o); break;
-      case 'air': { if (f.react === 'slamdn') o.set(P('slam')); else { const v = f.vy; lerpPose(v > .02 ? P('air0') : P('air1'), v > .02 ? P('air1') : P('air2'), v > .02 ? ss(1 - (v - .02) / .14) : ss(-v / .14), o); if (f.spin) o[5] += Math.max(0, f.y) > .05 ? t * 17 : 0; } o[1] = -.79 + .55 * cl(f.y / .9); break; }
+      case 'air': { if (f.react === 'slamdn') o.set(P('slam')); else { const v = f.vy; lerpPose(v > .02 ? P('air0') : P('air1'), v > .02 ? P('air1') : P('air2'), v > .02 ? ss(1 - (v - .02) / .14) : ss(-v / .14), o); const u = cl((f.v0 - v) / (2 * f.v0)); if (f.flip) o[4] = -40 - 410 * ss(u * 1.04); else if (f.spin) { this.ck = 360 * (1 - (1 - u) ** 1.6); o[7] += Math.sin(u * 6.28) * 14; } } o[1] = -.79 + .55 * cl(f.y / .9); break; }
       case 'down': o.set(P('down')); if (t < 5) o[1] += .05 * Math.sin(t / 5 * Math.PI); break;
       case 'getup': { const u = t / f.dur; if (u < .5) lerpPose(P('down'), P('rise1'), ss(u * 2), o); else if (u < .75) lerpPose(P('rise1'), P('squat'), ss(u * 4 - 2), o); else lerpPose(P('squat'), st, ss(u * 4 - 3), o); if (f.roll) this.stride(o, t * .3, .06, .04); break; }
       case 'tech': { const u = cl(t / 20); lerpPose(P('down'), P('squat'), ss(u * 1.6), o); o[5] += (1 - u) * 180 * f.side; o[1] = Math.max(o[1], -.62); break; }
@@ -45,7 +54,7 @@ export class FighterView {
         else if (f.role === 'ua' && f.sc) { const [s, a, r] = f.sc.f, q = Math.max(0, f.scT - 1 + this.al), ph = q < s ? q / s : q < s + a ? 1 + (q - s) / a : 2 + Math.min(1, (q - s - a) / r); sample(clipFor(f.sc.c, this.c.stance), ph, this.from, st, 3, o); return true; }
         else { o.set(P(f.sv || 'stag')); if (/air|slam/.test(f.sv || '')) o[1] = -.79 + .55 * cl(f.y / .9); }
         break;
-      default: o.set(st); this.bob(o, Math.sin(k * 5.2) * .013 - .008, Math.sin(k * 2.6) * .012); o[13] += Math.sin(k * 5.2 + 1) * .012; o[16] += Math.sin(k * 5.2) * .012;
+      default: this.idle(o, k);
     }
     return false;
   }
@@ -59,16 +68,23 @@ export class FighterView {
     if (this.anim !== f.anim) { this.from.set(this.cur); this.anim = f.anim; this.bt = 0; this.bd = BLEND[f.state] || 8; }
     if (Math.abs(dh) > .6 && !(f.state === 'script' && f.sname === 'swing')) { for (const p of [this.from, this.cur]) { const c = Math.cos(dh), s = Math.sin(dh), qx = p[0], qz = p[2]; p[3] += dh * 180 / Math.PI; p[0] = qx * c - qz * s; p[2] = qz * c + qx * s; } this.head = hd; this.bt = Math.min(this.bt, 0); } else this.head += dh * (f.state === 'script' || f.state === 'move' ? 1 : Math.min(1, dt * 14));
     for (const j of [3, 4, 5]) { const w = Math.round((this.from[j] - this.st[j]) / 360) * 360; if (w && this.bt === 0) this.from[j] -= w; }
-    const own = this.pose(f, t, o); if (!stop) this.bt += dt * 60 * sim.slow;
+    this.ck = null; const own = this.pose(f, t, o); if (this.ck !== null) this.cork = this.ck; else if (this.cork) { if (this.cork > 180) this.cork -= 360; this.cork *= Math.exp(-dt * 16); if (Math.abs(this.cork) < 1) this.cork = 0; } if (!stop) this.bt += dt * 60 * sim.slow;
     if (!own && this.bt < this.bd) { const u = ss(this.bt / this.bd), fr = this.from; for (const j of [3, 4, 5]) { const d = o[j] - fr[j]; if (Math.abs(d) > 200) o[j] -= 360 * Math.round(d / 360); } lerpPose(fr, o, u, o); }
-    this.cur.set(o); solve(o, this.rig, -y / this.c.scale);
+    if (f.state === 'move' && f.y < .3) { const q = sim.f[1 - f.i]; if (q && q.y < .5 && q.state !== 'down') { const far = (q.x - f.x) * f.fx + (q.z - f.z) * f.fz, mx = Math.max(.04, far - .52 * (this.c.scale + q.c.scale) * .5 - .1) / this.c.scale; if (far > 0 && o[0] > mx) o[0] = mx + (o[0] - mx) * .15; } } // 몸이 상대를 뚫고 나가지 않게
+    this.cur.set(o); if (this.cork) twirl(o, this.cork); this.rig.solve(o, -y / this.c.scale, this.limbs(f, sim));
     const r = this.m.root, sh = stop && sim.hitstop > 0 && (f.state === 'hit' || f.state === 'air' || f.state === 'splat' || f.role && f.state === 'script' && f.role !== 'ua' && f.role !== 'a') ? .028 : 0; r.position.set(x + (Math.random() - .5) * sh * 2, y, z + (Math.random() - .5) * sh * 2); r.rotation.y = this.head; r.scale.setScalar(this.c.scale); this.pos.copy(r.position);
-    BONES.forEach((b, i) => { this.m.bones[i].position.copy(this.rig.pos[b]); this.m.bones[i].quaternion.copy(this.rig.q[b]); }); r.updateMatrixWorld(true);
+    this.m.apply();
     for (const k in this.rig.tip) this.tips[k].copy(this.rig.tip[k]).applyMatrix4(r.matrixWorld);
-    this.back.set(-f.fx, 0, -f.fz); if (dt > 0) { this.acc = Math.min(.05, (this.acc || 0) + dt * (stop ? .15 : sim.slow)); const go = this.acc >= 1 / 60; for (const rp of this.m.ropes) { const an = tmp.copy(rp.at).applyMatrix4(this.m.bones[rp.bone].matrixWorld); if (go) { let q = this.acc; while (q >= 1 / 60) { rp.step(an, this.back, 0, this.time); q -= 1 / 60; } } else rp.p[0].copy(an); rp.draw(side.set(0, 1, 0).applyQuaternion(this.m.bones[rp.bone].quaternion)); } if (go) this.acc %= 1 / 60; }
+    if (dt > 0) this.m.lag(dt * (stop ? .15 : sim.slow)); const yell = f.state === 'move' && f.phase > .7 && f.phase < 2.2 && f.move.d > 12 || /hit|air|splat/.test(f.state) || f.state === 'burst' || f.state === 'script' && f.role !== 'v' ? 1 : f.state === 'win' && this.c.win === 'roar' ? 1 : 0; this.mouth += (yell - this.mouth) * Math.min(1, dt * 18); this.m.shout(this.mouth);
     const u = this.m.uni; this.flash = Math.max(0, this.flash - dt * 7); u.uFlash.value.w = this.flash; const rg = f.rage ? .5 + .5 * Math.sin(this.time * 14) : 0; u.uRim.value.setRGB(.22 + rg * 1.1, .26 + rg * .08, .4 - rg * .2);
     if (f.armor && f.state === 'move' && f.phase < 2) { u.uRim.value.setRGB(1, .8, .3); } this.group.visible = !(f.state === 'move' && f.move && f.move.tp && f.t > f.move.f[0] * .38 && f.t < f.move.f[0] * .5);
   }
-  dispose() { this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); }
+  limbs(f) { // 기술마다 발목과 손목 모양: 발등을 펴거나(-) 뒤꿈치로 민다(+)
+    const T = this.op, nm = f.state === 'move' ? f.move.c : f.state === 'script' && f.role === 'ua' && f.sc ? f.sc.c : null, g = nm && FEEL[nm]; T.fl = g && g.fl !== undefined ? g.fl : f.state === 'down' || f.state === 'air' ? -30 : -48; T.fr = g && g.fr !== undefined ? g.fr : f.state === 'down' || f.state === 'air' ? -30 : -48; T.kl = g?.kl; T.kr = g?.kr;
+    const base = this.c.hands || {}; T.hl = g?.hl || (nm ? undefined : base.l); T.hr = g?.hr || (nm ? undefined : base.r); return T;
+  }
+  dispose() { this.m.dispose(); }
 }
-const tmp = new V(), side = new V();
+// 몸의 긴 축을 따라 팽이처럼 돌린다
+const te = new T.Euler(), tq = new T.Quaternion(), tw = new T.Quaternion(), UP = new V(0, 1, 0), RD = Math.PI / 180;
+function twirl(o, deg) { tq.setFromEuler(te.set(o[5] * RD, -o[3] * RD, -o[4] * RD, 'YZX')).multiply(tw.setFromAxisAngle(UP, deg * RD)); te.setFromQuaternion(tq, 'YZX'); o[3] = -te.y / RD; o[4] = -te.z / RD; o[5] = te.x / RD; }

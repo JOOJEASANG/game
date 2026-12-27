@@ -1,14 +1,14 @@
 // 실행: node --test tests/
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { ROSTER, moveList } from '../js/data.js'; import { Sim } from '../js/sim.js'; import { AI } from '../js/ai.js'; import { CLIP_NAMES, POSES, clipFor, THROWS, throwFor } from '../js/clips.js'; import { solve, makeRig } from '../js/anim.js';
+import { ROSTER, moveList } from '../js/data.js'; import { Sim } from '../js/sim.js'; import { AI } from '../js/ai.js'; import { CLIP_NAMES, POSES, STRIKE, clipFor, THROWS, throwFor } from '../js/clips.js'; import { solve, makeRig } from '../js/anim.js';
 const ready = s => { while (s.phase === 'ready') s.step([{}, {}]); s.events.length = 0; };
 const run = (s, n, a = {}, b = {}) => { const ev = []; for (let i = 0; i < n; i++) { s.step([a, b]); ev.push(...s.events); s.events.length = 0; } return ev; };
 
-test('캐릭터 8명, 기술마다 동작과 연계가 실제로 있다', () => {
-  assert.equal(ROSTER.length, 8);
+test('캐릭터 6명, 기술마다 동작과 연계가 실제로 있다', () => {
+  assert.equal(ROSTER.length, 6);
   for (const c of ROSTER) {
     const names = new Set(moveList(c).map(m => m.id)); assert.ok(names.size >= 24, c.name);
-    for (const id in c.moves) { const m = c.moves[id]; assert.ok(CLIP_NAMES.includes(m.c), `${c.name} ${id}`); assert.ok(names.has(id), `${c.name} ${id} 는 쓸 방법이 없음`); for (const k in m.n || {}) assert.ok(c.moves[m.n[k]]); }
+    for (const id in c.moves) { const m = c.moves[id]; assert.ok(CLIP_NAMES.includes(m.c), `${c.name} ${id}`); assert.ok(STRIKE[m.c], m.c); assert.ok(names.has(id), `${c.name} ${id} 는 쓸 방법이 없음`); for (const k in m.n || {}) assert.ok(c.moves[m.n[k]]); }
     for (const s of c.ult.s) assert.ok(CLIP_NAMES.includes(s.c) && POSES[s.v]);
     assert.ok(c.ult.s[c.ult.s.length - 1].end); for (const t of c.throws) assert.ok(THROWS[t]);
   }

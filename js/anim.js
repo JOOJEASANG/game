@@ -44,22 +44,31 @@ export function compile(sp, base = STANCE) {
   return a;
 }
 
+// 'in' 은 터지는 순간: 골반(첫 값)이 먼저 돌고 손발(둘째 값)이 채찍처럼 뒤따라 온다.
 const ease = {
-  in: t => t * t, out: t => 1 - (1 - t) * (1 - t) * (1 - t), io: t => t * t * (3 - 2 * t), lin: t => t,
+  in: [t => t ** 1.9, t => t ** 3], out: [t => 1 - (1 - t) ** 3, t => 1 - (1 - t) ** 3], io: [t => t * t * (3 - 2 * t), t => t * t * (3 - 2 * t)], lin: [t => t, t => t],
+  cock: [t => 1 - (1 - t) ** 2.4, t => 1 - (1 - t) ** 3],
 };
-export function lerpPose(a, b, t, out) { for (let i = 0; i < N; i++) out[i] = a[i] + (b[i] - a[i]) * t; return out; }
+const wa = new V(), wb = new V(), wq = new Q(), wp = new V();
+function footWorld(p, i, out) { return out.set(p[i], p[i + 1], p[i + 2]).applyQuaternion(rootQ(p[3], p[4], p[5], wq)).add(wp.set(p[0], SK.H0 + p[1], p[2])); }
+// 두 자세를 섞는다. 양쪽 모두 땅을 딛는 발은 바닥에서 미끄러지지 않게 한다.
+export function lerpPose(a, b, t, out, t2 = t) {
+  const pl = [0, 0], w = [null, null];
+  for (let k = 0; k < 2; k++) { const i = 18 + k * 3; if (Math.abs(a[4] - b[4]) + Math.abs(a[5] - b[5]) > 200) break; footWorld(a, i, wa); footWorld(b, i, wb); if (wa.y < .07 && wb.y < .07 && wa.y > -.12 && wb.y > -.12) { pl[k] = 1; w[k] = [wa.x + (wb.x - wa.x) * t2, wa.y + (wb.y - wa.y) * t2 + (Math.hypot(wa.x - wb.x, wa.z - wb.z) > .12 ? Math.sin(Math.PI * t2) * .05 : 0), wa.z + (wb.z - wa.z) * t2]; } }
+  for (let i = 0; i < N; i++) out[i] = a[i] + (b[i] - a[i]) * (i < 9 ? t : t2);
+  if (pl[0] || pl[1]) { rootQ(out[3], out[4], out[5], wq).invert(); for (let k = 0; k < 2; k++) if (pl[k]) { const i = 18 + k * 3; wa.set(w[k][0] - out[0], w[k][1] - SK.H0 - out[1], w[k][2] - out[2]).applyQuaternion(wq); out[i] = wa.x; out[i + 1] = wa.y; out[i + 2] = wa.z; } }
+  return out;
+}
 
+const wr = new Float32Array(N);
 // keys: [{t, p, e}], from: 시작 자세, end: 끝나고 돌아갈 자세
 export function sample(keys, t, from, end, endT, out) {
   let pt = 0, pp = from, k;
   for (let i = 0; i <= keys.length; i++) {
-    if (i < keys.length) k = keys[i]; else { if (!end) return lerpPose(pp, pp, 0, out); k = { t: endT, p: end, e: 'io', wrap: 1 }; }
+    if (i < keys.length) k = keys[i]; else { if (!end) return lerpPose(pp, pp, 0, out); wr.set(end); for (const j of [3, 4, 5]) wr[j] += 360 * Math.round((pp[j] - end[j]) / 360); k = { t: endT, p: wr, e: 'io', wrap: 1 }; } // 회전기술은 돈 만큼 이어서 돌아온다
     if (t <= k.t || (k.wrap)) {
       const u = Math.min(1, Math.max(0, (t - pt) / Math.max(1e-6, k.t - pt)));
-      lerpPose(pp, k.p, ease[k.e || 'io'](u), out);
-      if (k.wrap) for (const j of [3, 4, 5]) { // 회전기술은 한 바퀴 돈 만큼 이어서 돌아온다
-        const e = k.p[j] + 360 * Math.round((pp[j] - k.p[j]) / 360); out[j] = pp[j] + (e - pp[j]) * ease.io(u);
-      }
+      const E = ease[k.e || 'io']; lerpPose(pp, k.p, E[0](u), out, E[1](u));
       return out;
     }
     pt = k.t; pp = k.p;

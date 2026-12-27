@@ -1,6 +1,6 @@
 // 대전 규칙. 1초에 60번 step() 을 부른다. 화면·소리는 events 를 읽어서 처리한다.
 import { solve, makeRig, sample } from './anim.js';
-import { clipFor, THROWS } from './clips.js';
+import { clipFor, THROWS, STRIKE } from './clips.js';
 
 export const ARENA = 6.4, GRAV = .009;
 const SCALE = [1, 1, .8, .7, .6, .52, .46, .4, .36, .32, .3], rig = makeRig(), tmp = new Float32Array(30);
@@ -11,12 +11,12 @@ const LIMB = ['lh', 'rh', 'lf', 'rf', 'lk', 'rk', 'le', 're', 'hd'];
 export function measure(c) {
   for (const id in c.moves) {
     const m = c.moves[id]; if (m.reach) continue;
-    const keys = clipFor(m.c, c.stance), st = keys[0].p; let best = -9, bh = 1, bl = 'rh';
+    const keys = clipFor(m.c, c.stance), st = keys[0].p, [use, add, hy] = STRIKE[m.c] || [LIMB, 0]; let best = -9, bh = 1, bl = 'rh';
     for (let t = 1; t <= 2; t += .125) {
       sample(keys, t, st, null, 3, tmp); solve(tmp, rig, -9);
-      for (const l of LIMB) if (rig.tip[l].x > best) { best = rig.tip[l].x; bh = rig.tip[l].y; bl = l; }
+      for (const l of use) if (rig.tip[l].x > best) { best = rig.tip[l].x; bh = rig.tip[l].y; bl = l; }
     }
-    m.reach = m.rg || best * c.scale + .3; m.hy = bh * c.scale; m.limb = bl;
+    m.reach = m.rg || (best + add) * c.scale + .3; m.hy = (hy ?? bh) * c.scale; m.limb = bl;
   }
 }
 
@@ -168,7 +168,7 @@ export class Sim {
       case 'move': this.runMove(f, o); break;
       case 'parry': f.vx = f.vz = 0; if (f.t >= 20) f.set('idle'); break;
       case 'hit': case 'bstun': f.vx *= .86; f.vz *= .86; if (f.state === 'bstun' ) f.guard = 1; if (f.t >= f.dur) { if (f.state === 'hit' && f.react === 'crum' && f.dur > 60) this.toDown(f); else { f.set(f.low && f.dy === -1 ? 'crouch' : 'idle'); } } break;
-      case 'splat': f.vx = f.vz = 0; f.y = Math.max(0, f.y - .02); if (f.t >= f.dur) { f.y = Math.max(f.y, .05); f.set('air'); f.vy = .02; f.vx = f.fx * .02; f.vz = f.fz * .02; } break;
+      case 'splat': f.vx = f.vz = 0; f.y = Math.max(0, f.y - .02); if (f.t >= f.dur) { f.y = Math.max(f.y, .05); f.set('air'); f.vy = .02; f.spin = f.flip = 0; f.vx = f.fx * .02; f.vz = f.fz * .02; } break;
       case 'down': f.vx *= .85; f.vz *= .85; if (f.hp > 0 && f.t >= f.dur) { f.set('getup', 28); f.inv = 34; this.face(f); if (f.dx) { f.roll = f.dx; } else f.roll = 0; } break;
       case 'getup': { const v = f.roll * .05 * Math.max(0, 1 - f.t / 26); f.vx = f.fx * v; f.vz = f.fz * v; if (f.t >= f.dur) f.set('idle'); break; }
       case 'tech': { const v = .07 * f.side * Math.max(0, 1 - f.t / 24); f.vx = -f.fz * v; f.vz = f.fx * v; if (f.t >= 24) f.set('idle'); break; }
@@ -219,7 +219,7 @@ export class Sim {
     const v = -f.vy; f.y = 0; f.vy = 0;
     if (f.state === 'jump' || f.state === 'move') { f.vx = f.vz = 0; const hard = f.state === 'move' && f.t < f.move.f[0] + f.move.f[1]; f.set('land', f.state === 'move' ? (hard ? 9 : 6) : 4); this.ev('land', { x: f.x, z: f.z }); return; }
     if (f.state === 'air') {
-      if (f.toBound) { f.toBound = 0; f.vy = .128; f.y = .02; f.vx *= .3; f.vz *= .3; f.t = 0; f.anim++; f.react = 'bound'; this.ev('bound', { x: f.x, z: f.z }); return; }
+      if (f.toBound) { f.toBound = 0; f.vy = f.v0 = .128; f.spin = f.flip = 0; f.y = .02; f.vx *= .3; f.vz *= .3; f.t = 0; f.anim++; f.react = 'bound'; this.ev('bound', { x: f.x, z: f.z }); return; }
       this.ev('slam', { x: f.x, z: f.z, v });
       if (f.hp > 0 && this.tick - (f.gT || -99) < 12 && f.combo < 99) { f.set('tech'); f.side = Math.random() < .5 ? 1 : -1; f.inv = 26; this.ev('tech', { i: f.i, x: f.x, z: f.z }); return; }
       this.toDown(f);
@@ -272,7 +272,7 @@ export class Sim {
     f.contact = 1;
     // 저스트 가드
     if (this.tick <= o.parryT && (o.free || o.state === 'bstun') && !o.air && !m.ult) {
-      o.parryT = 0; o.set('parry', 20); this.face(o); o.inv = 12; o.gauge = Math.min(200, o.gauge + 30); this.hitstop = 14; this.ev('parry', { i: o.i, ...p });
+      o.parryT = 0; o.set('parry', 20); this.face(o); o.inv = 12; o.gauge = Math.min(200, o.gauge + 30); this.hitstop = 14; this.slowmo(.5, 10); this.ev('parry', { i: o.i, ...p });
       if (!proj) { f.set('hit', 46); f.react = 'stag'; f.vx = -f.fx * .05; f.vz = -f.fz * .05; } return;
     }
     if (this.canGuard(o, m.lv, f)) {
@@ -292,21 +292,23 @@ export class Sim {
     this.hitstop = dead && !this.o.train ? 20 : big ? 12 : multi > 1 ? 5 : m.d > 10 ? 8 : 6;
     this.ev('hit', { i: o.i, d, big, counter, lv: m.lv, el: f.c.el, limb: m.limb, combo: o.combo, dir: { x: f.fx, z: f.fz }, sp: m.id === 'sp1', ...p }); this.ev('hurt', { i: o.i, d });
     if (m.ult) { this.startUlt(f, o); return; }
+    if (last && !dead && (counter && big || m.id === 'sp1')) this.slowmo(.3, 11);
     if (dead && !this.o.train) { this.knock(o, { kb: Math.max(.13, m.kb), vy: m.la ? m.la : .13 }, f); this.finish('ko'); return; }
     if (down) { o.otg = 1; o.t = 0; o.dur = 26; o.vx = f.fx * .04; o.vz = f.fz * .04; return; }
     if (wasAir) {
       const heavy = last && (m.wb || (m.kd && !m.bd)) && m.kb > .11, n = o.combo;
-      if (m.bd && last && !o.bound) { o.bound = 1; o.toBound = 1; o.set('air'); o.react = 'slamdn'; o.vy = -.2; o.vx = f.fx * .02; o.vz = f.fz * .02; o.y = Math.max(o.y, .3); return; }
+      if (m.bd && last && !o.bound) { o.bound = 1; o.toBound = 1; o.set('air'); o.react = 'slamdn'; o.spin = o.flip = 0; o.vy = -.2; o.vx = f.fx * .02; o.vz = f.fz * .02; o.y = Math.max(o.y, .3); return; }
       this.knock(o, { kb: heavy ? m.kb : multi > 1 && !last ? .02 : .045, vy: m.la && last ? m.la * .62 : heavy ? .1 : Math.max(.055, .112 - n * .005) }, f); o.y = Math.max(o.y, .12); return;
     }
     if (m.la && last) { this.knock(o, { kb: .028, vy: m.la * (counter ? 1.06 : 1) }, f); this.ev('launch', { x: o.x, z: o.z }); return; }
     if (m.kd && last) {
-      if (m.bd) { o.bound = 1; o.toBound = 1; o.set('air'); o.react = 'slamdn'; o.y = .35; o.vy = -.14; o.vx = f.fx * .02; o.vz = f.fz * .02; } else this.knock(o, { kb: m.kb, vy: m.lv === 'L' ? .075 : .1 }, f, m.lv === 'L'); return;
+      if (m.bd) { o.bound = 1; o.toBound = 1; o.set('air'); o.react = 'slamdn'; o.spin = o.flip = 0; o.y = .35; o.vy = -.14; o.vx = f.fx * .02; o.vz = f.fz * .02; } else this.knock(o, { kb: m.kb, vy: m.lv === 'L' ? .075 : .1 }, f, m.lv === 'L'); return;
     }
     const left = proj ? 16 : m.f[0] + m.f[1] + m.f[2] - f.t; const stun = multi > 1 && !last ? Math.max(18, m.f[1] / multi + 14) : Math.max(12, left + m.ha + (counter ? 6 : 0));
     o.set('hit', stun); o.react = m.re || (m.lv === 'L' ? 'hitL' : m.hy < 1.24 ? 'hitM' : (f.limbFlip = !f.limbFlip) ? 'hitH' : 'hitH2'); o.low = 0; o.vx = f.fx * m.kb * (counter ? 1.4 : 1); o.vz = f.fz * m.kb * (counter ? 1.4 : 1); if (!proj && m.lv !== 'L') this.face(o);
   }
-  knock(o, k, f) { o.set('air'); o.react = 'air'; o.toBound = 0; o.vy = k.vy; o.y = Math.max(o.y, .03); o.vx = f.fx * k.kb; o.vz = f.fz * k.kb; if (o.i !== f.i) this.face(o); o.spin = k.kb > .15 ? 1 : 0; }
+  knock(o, k, f) { o.set('air'); o.react = 'air'; o.toBound = 0; o.vy = k.vy; o.y = Math.max(o.y, .03); o.vx = f.fx * k.kb; o.vz = f.fz * k.kb; if (o.i !== f.i) this.face(o); o.v0 = Math.max(.06, k.vy); o.spin = k.kb > .11 ? 1 : 0; o.flip = k.vy > .15 ? 1 : 0; }
+  slowmo(k, n) { if (this.slowT > 0 && this.slow < k) return; this.slow = k; this.slowT = n; } // 결정적인 순간만 느리게
 
   shoot(f, m) {
     const b = m.pj === 'beam', sp = { slash: .17, orb: .14, shuriken: .25, wave: .15, rocket: .2, beam: 0 }[m.pj];
@@ -362,7 +364,7 @@ export class Sim {
       S.h++; d.sv = st.v; d.svT = S.st; d.anim++; d.react = st.v; const big = st.end || st.vy !== undefined;
       this.hurt(d, a, st.d / n * a.c.pow, big, { x: d.x - dx * .15, y: d.y + (st.v === 'hitM' ? 1 : st.v === 'hitL' ? .4 : 1.35), z: d.z - dz * .15 }); this.hitstop = st.end ? 16 : n > 1 ? 2 : 5;
       if (st.sh) this.ev('quake', { x: d.x, z: d.z, big: 1 }); if (st.end && S.h === n) { this.slow = .35; this.slowT = 34; this.ev('finalHit', { i: a.i, x: d.x, y: d.y + 1, z: d.z }); }
-      if (st.end && S.h === n) { S.rel = 1; const slam = st.v === 'slam'; d.set('air'); d.react = 'air'; d.y = Math.max(d.y, .1); d.vy = slam ? .1 : .13; d.vx = dx * (slam ? .05 : .2); d.vz = dz * (slam ? .05 : .2); d.spin = 1; if (d.hp <= 0) this.finish('ko'); }
+      if (st.end && S.h === n) { S.rel = 1; const slam = st.v === 'slam'; d.set('air'); d.react = 'air'; d.y = Math.max(d.y, .1); d.vy = slam ? .1 : .13; d.vx = dx * (slam ? .05 : .2); d.vz = dz * (slam ? .05 : .2); d.spin = 1; d.flip = 0; d.v0 = d.vy; if (d.hp <= 0) this.finish('ko'); }
     }
     if (S.rel) { this.move(d); d.t = S.st; if (d.state === 'splat') { d.t = 0; } }
     else { const goal = st.vy !== undefined && S.h > 0 ? st.vy : S.vy0; d.y = lerp(d.y, goal, .14); }

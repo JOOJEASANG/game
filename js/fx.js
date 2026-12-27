@@ -37,17 +37,23 @@ class Pool {
     this.g.instanceCount = j; for (const a of [this.a, this.d, this.v, this.c]) { a.clearUpdateRanges(); a.addUpdateRange(0, j * a.itemSize); a.needsUpdate = true; }
   }
 }
-class Trail {
-  constructor(color) {
-    this.n = 18; this.pts = []; const g = this.g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(this.n * 6), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(this.n * 6), 3)); const ix = []; for (let i = 0; i < this.n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
-    this.mesh = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.c = new T.Color(color);
+const TN = 22, TS = 4, TR = (TN - 1) * TS + 1, LIFE = .34;
+class Trail { // 손발이 지나간 자리를 부드러운 곡선으로 잇고, 여러 가닥의 빛줄기로 칠한다
+  constructor(c1, c2) {
+    this.pts = []; const g = this.g = new T.BufferGeometry(); this.P = new T.BufferAttribute(new Float32Array(TR * 6), 3); this.U = new T.BufferAttribute(new Float32Array(TR * 4), 2); this.P.setUsage(T.DynamicDrawUsage); this.U.setUsage(T.DynamicDrawUsage); g.setAttribute('position', this.P); g.setAttribute('uv', this.U); const ix = []; for (let i = 0; i < TR - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
+    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { a: { value: new T.Color(c1) }, b: { value: new T.Color(c2) }, sd: { value: 0 }, hd: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'uniform vec3 a,b;uniform float sd,hd;varying vec2 u;float h(float n){return fract(sin(n*91.7+sd)*437.5);}void main(){float g=u.x,v=u.y,q=1.-g;float edge=smoothstep(.13*q+.012,0.,v)*smoothstep(1.,.55,g);float s=0.;for(int i=0;i<7;i++){float k=float(i),c=pow(h(k),1.4)*.95+.03*sin(g*5.+k*2.),w=(.012+.03*h(k+9.))*(1.-g*.7),l=.45+.55*h(k+20.);s=max(s,smoothstep(w,w*.25,abs(v-c))*smoothstep(l,l*.25,g)*(.55+.45*h(k+40.)));}float body=(1.-v)*q*q*.34;float al=clamp(edge+s*.8+body,0.,1.)*smoothstep(0.,.02+hd,g-.35*hd*v+.02);if(al<.01)discard;vec3 c=mix(b,a,clamp(s+edge,0.,1.));c=mix(c,vec3(1.),edge*.95*smoothstep(.75,.1,g)+s*.3*q);gl_FragColor=vec4(c*al,al*.55);\n#include <colorspace_fragment>\n}' }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.gap = 9;
   }
-  add(a, b) { this.pts.unshift({ a: a.clone(), b: b.clone(), t: 0 }); if (this.pts.length > this.n) this.pts.pop(); }
+  add(a, b) { if (this.gap > .07) { this.pts.length = 0; this.mesh.material.uniforms.sd.value = R(9); } this.gap = 0; this.pts.unshift({ a: a.clone(), b: b.clone(), t: 0 }); if (this.pts.length > TN) this.pts.pop(); }
   update(dt) {
-    for (const p of this.pts) p.t += dt; while (this.pts.length && this.pts[this.pts.length - 1].t > .17) this.pts.pop(); const n = this.pts.length, P = this.g.attributes.position, K = this.g.attributes.color; this.mesh.visible = n > 1;
-    for (let i = 0; i < this.n; i++) { const p = this.pts[Math.min(i, n - 1)]; if (!p) break; const u = Math.max(0, 1 - p.t / .17) * (1 - i / this.n); P.setXYZ(i * 2, p.a.x, p.a.y, p.a.z); P.setXYZ(i * 2 + 1, p.b.x, p.b.y, p.b.z); K.setXYZ(i * 2, this.c.r * u * 1.3 + u * u * .5, this.c.g * u * 1.3 + u * u * .5, this.c.b * u * 1.3 + u * u * .5); K.setXYZ(i * 2 + 1, this.c.r * u * .15, this.c.g * u * .15, this.c.b * u * .15); } P.needsUpdate = K.needsUpdate = true;
+    this.gap += dt; this.mesh.material.uniforms.hd.value = Math.min(.6, Math.max(0, this.gap - .02) * 4); const L = this.pts; for (const p of L) p.t += dt; while (L.length && L[L.length - 1].t > LIFE) L.pop(); const n = L.length; this.mesh.visible = n > 2; if (n < 3) return;
+    let r = 0; const put = (p0, p1, p2, p3, f) => { const t = p1.t + (p2.t - p1.t) * f, u = Math.min(1, t / LIFE); crv(p0.a, p1.a, p2.a, p3.a, f, ta); crv(p0.b, p1.b, p2.b, p3.b, f, tb); tb.lerp(ta, u * .55); this.P.setXYZ(r * 2, ta.x, ta.y, ta.z); this.P.setXYZ(r * 2 + 1, tb.x, tb.y, tb.z); this.U.setXY(r * 2, u, 0); this.U.setXY(r * 2 + 1, u, 1); r++; };
+    for (let i = 0; i < n - 1; i++) for (let k = 0; k < TS; k++) put(L[Math.max(0, i - 1)], L[i], L[i + 1], L[Math.min(n - 1, i + 2)], k / TS); put(L[n - 1], L[n - 1], L[n - 1], L[n - 1], 0);
+    this.g.setDrawRange(0, (r - 1) * 6); this.P.needsUpdate = this.U.needsUpdate = true;
   }
 }
+const ta = new V(), tb = new V(), crv = (a, b, c, d, t, o) => { for (const k of ['x', 'y', 'z']) o[k] = .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); return o; };
 export class FX {
   constructor(scene) {
     this.group = new T.Group(); scene.add(this.group); const tex = atlas(); this.add = new Pool(520, true, tex); this.nor = new Pool(200, false, tex); this.group.add(this.nor.mesh, this.add.mesh); this.trails = []; this.time = 0;
@@ -57,24 +63,30 @@ export class FX {
     this.deb = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial(), 110); this.deb.castShadow = true; this.deb.frustumCulled = false; this.db = []; this.group.add(this.deb); this.deb.count = 0;
     this.beam = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 18, 1, true), new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); this.beam2 = new T.Mesh(this.beam.geometry, new T.MeshBasicMaterial({ color: '#fff' })); this.beam.add(this.beam2); this.beam2.scale.set(.45, 1, .45); this.beam.visible = false; this.group.add(this.beam); this.beamT = 0;
   }
-  setPair(a, b) { this.trails.forEach(t => this.group.remove(t.mesh)); this.trails = [a, b].map(c => { const t = new Trail(ELEMENT[c.el][1]); this.group.add(t.mesh); return t; }); this.clear(); }
+  setPair(a, b) { this.trails.forEach(t => { this.group.remove(t.mesh); t.g.dispose(); t.mesh.material.dispose(); }); this.trails = [a, a, b, b].map(c => { const t = new Trail(...ELEMENT[c.el]); this.group.add(t.mesh); return t; }); this.clear(); }
   clear() { this.add.list.length = 0; this.nor.list.length = 0; this.db.length = 0; this.deb.count = 0; this.cracks.forEach(c => { c.visible = false; c.t = 99; }); }
   p(o) { (o.nor ? this.nor : this.add).put({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: .4, s0: .2, s1: 0, r: R(6.28), cell: GLOW, a: 1, ...o, c: new T.Color(o.color || '#fff') }); }
   ring(x, z, color, size = 2.4, dur = .45) { const m = this.rings.reduce((a, b) => a.t / (a.d || 1) > b.t / (b.d || 1) ? a : b); m.t = 0; m.d = dur; m.s = size; m.position.set(x, .03, z); m.material.color.set(color); m.visible = true; }
   crack(x, z, s = 2) { const m = this.cracks[this.ci++ % 5]; m.t = 0; m.visible = true; m.scale.setScalar(s); m.rotation.z = R(6); m.position.set(x, .012 + this.ci % 5 * .001, z); }
   dust(x, z, n = 6, k = 1, color = '#cfc4b8') { for (let i = 0; i < n; i++) { const a = R(6.28), v = R(.6, 1.7) * k; this.p({ nor: 1, x: x + Math.cos(a) * .15, y: .08, z: z + Math.sin(a) * .15, vx: Math.cos(a) * v, vy: R(.2, .8) * k, vz: Math.sin(a) * v, drag: 3.5, life: R(.35, .7), s0: .18 * k, s1: .7 * k, cell: SMOKE, a: .5, color, vr: R(-2, 2) }); } }
+  swirl(x, z, color, n = 10, r = .7) { // 회전기술이 일으키는 바닥 바람
+    const s = R() < .5 ? 1 : -1, o = R(6.28); for (let i = 0; i < n; i++) { const a = o + i / n * 5, v = R(2.4, 4.2), c = Math.cos(a), q = Math.sin(a); this.p({ nor: i % 3 ? 1 : 0, x: x + c * r, y: R(.04, .25), z: z + q * r, vx: -q * v * s + c * .8, vy: R(.1, .9), vz: c * v * s + q * .8, drag: 3.4, life: R(.35, .75), s0: i % 3 ? .2 : .1, s1: i % 3 ? .75 : .02, cell: i % 3 ? SMOKE : PETAL, a: i % 3 ? .34 : .9, color: i % 3 ? '#d8cfc4' : color, vr: R(-6, 6) }); }
+  }
+  kick(x, z, fx, fz, k = 1) { // 땅을 박차는 흙먼지
+    for (let i = 0; i < 7; i++) { const v = R(1, 3.4) * k; this.p({ nor: 1, x, y: .06, z, vx: -fx * v + R(-.7, .7), vy: R(.2, 1.3), vz: -fz * v + R(-.7, .7), drag: 4, life: R(.3, .6), s0: .14, s1: .6 * k, cell: SMOKE, a: .5, color: '#cfc4b8', vr: R(-2, 2) }); } for (let i = 0; i < 4; i++) this.p({ nor: 1, x, y: .05, z, vx: -fx * R(1, 4) + R(-1, 1), vy: R(1, 3.4), vz: -fz * R(1, 4) + R(-1, 1), g: 12, life: .5, s0: R(.03, .07), s1: .03, cell: STAR, color: '#6b5a50', floor: 1 });
+  }
   hit(e) {
     const [c1, c2] = ELEMENT[e.el], k = e.big ? 1.6 : 1, { x, y, z } = e, d = e.dir;
-    this.p({ x, y, z, life: .1 * k, s0: .7 * k, s1: 1.25 * k, cell: STAR, color: '#fff' }); this.p({ x, y, z, life: .17 * k, s0: .5 * k, s1: 1.7 * k, cell: STAR, color: c1, a: .75 }); this.p({ x, y, z, life: .24 * k, s0: .6 * k, s1: 2.6 * k, cell: GLOW, color: c2, a: .7 }); this.p({ x, y, z, life: .28 * k, s0: .3, s1: 2.1 * k, cell: RING, color: c1, a: .9 });
+    this.p({ x, y, z, life: .09, s0: .34 * k, s1: .62 * k, cell: STAR, color: '#fff' }); this.p({ x, y, z, life: .15 * k, s0: .3 * k, s1: .95 * k, cell: STAR, color: c1, a: .7 }); this.p({ x, y, z, life: .22 * k, s0: .5 * k, s1: 1.5 * k, cell: GLOW, color: c2, a: .5 }); this.p({ x, y, z, life: .26 * k, s0: .3, s1: 1.5 * k, cell: RING, color: c1, a: .7 });
+    for (let i = 0; i < (e.big ? 9 : 3); i++) { const v = R(5, 13) * k; this.p({ x, y, z, vx: d.x * v + R(-2.4, 2.4), vy: R(-1.6, 2.6) * k, vz: d.z * v + R(-2.4, 2.4), drag: 7, life: R(.16, .34), s0: .12 * k, s1: .02, cell: LINE, str: R(8, 15), color: i % 3 ? '#fff' : c1 }); }
     for (let i = 0; i < (e.big ? 20 : 9); i++) { const a = R(6.28), u = R(-1, 1), v = R(2.5, 7) * k; this.p({ x, y, z, vx: Math.cos(a) * v * .7 + d.x * v * .6, vy: u * v * .8 + 1, vz: Math.sin(a) * v * .7 + d.z * v * .6, drag: 4, g: 7, life: R(.18, .45), s0: R(.05, .1) * k, s1: .015, cell: LINE, str: R(4, 9), color: i % 3 ? c1 : '#fff' }); }
-    this.elem(e.el, x, y, z, e.big ? 12 : 4, c1, c2); if (e.counter) this.p({ x, y, z, life: .35, s0: .4, s1: 3.2, cell: SPARK, color: '#ff4030', a: 1 });
-    if (e.big) { this.p({ x, y, z, life: .14, s0: 2, s1: 4.6, cell: SPARK, color: c1, a: .8 }); }
+    this.elem(e.el, x, y, z, e.big ? 12 : 4, c1, c2); if (e.counter) this.p({ x, y, z, life: .32, s0: .4, s1: 2.6, cell: SPARK, color: '#ff4030', a: .9 });
+    if (e.big) { this.p({ x, y, z, life: .16, s0: 1, s1: 3.6, cell: SPARK, color: c1, a: .75, r: R(.8) }); }
   }
   elem(el, x, y, z, n, c1, c2) {
     for (let i = 0; i < n; i++) {
       const a = R(6.28), v = R(.5, 2.4), b = { x: x + R(-.15, .15), y: y + R(-.15, .15), z: z + R(-.15, .15), vx: Math.cos(a) * v, vy: R(-.5, 2), vz: Math.sin(a) * v, drag: 2 };
-      if (el === 'fire') this.p({ ...b, g: -3, life: R(.3, .6), s0: R(.25, .5), s1: .05, cell: SMOKE, color: i % 2 ? '#ff6a1a' : '#ffc23a' }); else if (el === 'volt') { if (i < 4) this.bolt(b, { x: x + R(-.9, .9), y: y + R(-.7, .7), z: z + R(-.9, .9) }, c1); }
-      else if (el === 'shadow') this.p({ ...b, nor: i % 2, life: R(.35, .7), s0: .2, s1: .7, cell: SMOKE, color: i % 2 ? '#2a0f4a' : c2, a: .7 }); else if (el === 'water') this.p({ ...b, g: 8, vy: R(1, 3.5), life: R(.4, .7), s0: R(.06, .14), s1: .03, cell: GLOW, color: c1, floor: 1 });
+      if (el === 'fire') this.p({ ...b, g: -3, life: R(.3, .6), s0: R(.25, .5), s1: .05, cell: SMOKE, color: i % 2 ? '#ff6a1a' : '#ffc23a' }); else if (el === 'water') this.p({ ...b, g: 8, vy: R(1, 3.5), life: R(.4, .7), s0: R(.06, .14), s1: .03, cell: GLOW, color: c1, floor: 1 });
       else if (el === 'earth') this.p({ ...b, nor: 1, g: 12, vy: R(1.5, 4), life: .7, s0: R(.06, .14), s1: .05, cell: STAR, color: i % 2 ? '#7a4a30' : '#ffb27a', floor: 1 }); else if (el === 'neon') this.p({ ...b, life: R(.4, .7), s0: R(.12, .24), s1: 0, cell: SPARK, vr: 4, color: ['#ff3d9a', '#27d3e6', '#ffd83a'][i % 3] });
       else this.p({ ...b, life: R(.3, .55), s0: R(.1, .22), s1: 0, cell: el === 'gold' ? SPARK : ARC, vr: 5, color: c1 });
     }
@@ -86,7 +98,7 @@ export class FX {
   debris(x, y, z, n, color, s = .16) { for (let i = 0; i < n; i++) { if (this.db.length >= 110) this.db.shift(); const a = R(6.28), v = R(1, 4); this.db.push({ x, y: y + R(.3), z, vx: Math.cos(a) * v, vy: R(2, 6.5), vz: Math.sin(a) * v, rx: R(6), ry: R(6), w: R(-12, 12), s: [s * R(.5, 1.5), s * R(.4, 1), s * R(.5, 1.6)], c: color, t: 0 }); } }
   aura(x, y, z, el, n = 2) { const [c1, c2] = ELEMENT[el]; for (let i = 0; i < n; i++) { const a = R(6.28), r = R(.15, .5); this.p({ x: x + Math.cos(a) * r, y: y + R(1.3), z: z + Math.sin(a) * r, vy: R(1, 3), life: R(.25, .5), s0: R(.1, .3), s1: .02, cell: GLOW, color: i % 2 ? c1 : c2, a: .8 }); } }
   charge(x, y, z, el) { const [c1] = ELEMENT[el]; for (let i = 0; i < 3; i++) { const a = R(6.28), b = R(-1, 1), r = R(1, 1.9); this.p({ x: x + Math.cos(a) * r, y: y + b * r * .7, z: z + Math.sin(a) * r, vx: -Math.cos(a) * r * 3.4, vy: -b * r * 2.4, vz: -Math.sin(a) * r * 3.4, life: .28, s0: .06, s1: .03, str: 8, cell: LINE, color: c1 }); } }
-  burst(x, y, z, el, k = 1) { const [c1, c2] = ELEMENT[el]; this.p({ x, y, z, life: .5, s0: .5, s1: 6 * k, cell: RING, color: c1 }); this.p({ x, y, z, life: .4, s0: 3 * k, s1: 5 * k, cell: GLOW, color: c2 }); this.p({ x, y, z, life: .3, s0: 4 * k, s1: 1, cell: SPARK, color: '#fff' }); this.ring(x, z, c1, 4 * k, .6); this.dust(x, z, 12, 1.7); for (let i = 0; i < 30; i++) { const a = R(6.28), v = R(3, 10) * k; this.p({ x, y, z, vx: Math.cos(a) * v, vy: R(-1, 7), vz: Math.sin(a) * v, drag: 3, g: 5, life: R(.3, .8), s0: .1, s1: .02, str: 5, cell: LINE, color: i % 2 ? c1 : '#fff' }); } this.elem(el, x, y, z, 16, c1, c2); }
+  burst(x, y, z, el, k = 1) { const [c1, c2] = ELEMENT[el]; this.p({ x, y, z, life: .5, s0: .5, s1: 6 * k, cell: RING, color: c1 }); this.p({ x, y, z, life: .4, s0: 1.6 * k, s1: 3.4 * k, cell: GLOW, color: c2, a: .7 }); this.p({ x, y, z, life: .22, s0: 2.4 * k, s1: .6, cell: SPARK, color: '#fff' }); this.ring(x, z, c1, 4 * k, .6); this.dust(x, z, 12, 1.7); for (let i = 0; i < 30; i++) { const a = R(6.28), v = R(3, 10) * k; this.p({ x, y, z, vx: Math.cos(a) * v, vy: R(-1, 7), vz: Math.sin(a) * v, drag: 3, g: 5, life: R(.3, .8), s0: .1, s1: .02, str: 5, cell: LINE, color: i % 2 ? c1 : '#fff' }); } this.elem(el, x, y, z, 16, c1, c2); }
   pillar(x, z, el) { const [c1, c2] = ELEMENT[el]; for (let i = 0; i < 46; i++) this.p({ x: x + R(-.35, .35), y: R(.2), z: z + R(-.35, .35), vy: R(3, 9), vx: R(-.5, .5), vz: R(-.5, .5), del: R(.18), drag: 1, life: R(.35, .8), s0: R(.5, 1), s1: .1, cell: SMOKE, color: i % 3 ? c2 : c1 }); }
   shootBeam(x, y, z, fx, fz, el, w = .24, dur = .35) { const [c1, c2] = ELEMENT[el], L = 9; this.beam.visible = true; this.beam.position.set(x + fx * L / 2, y, z + fz * L / 2); this.beam.quaternion.setFromUnitVectors(new V(0, 1, 0), new V(fx, 0, fz)); this.beam.scale.set(w, L, w); this.beam.w = w; this.beam.material.color.set(c2); this.beam2.material.color.set(c1).lerp(C.set('#fff'), .6); this.beamT = this.beamD = dur; for (let i = 0; i < 24; i++) { const u = R(6); this.p({ x: x + fx * u, y, z: z + fz * u, vx: fx * 5 + R(-1.5, 1.5), vy: R(-1.5, 1.5), vz: fz * 5 + R(-1.5, 1.5), drag: 2, life: R(.3, .7), s0: R(.1, .4), s1: 0, cell: GLOW, color: i % 2 ? c1 : c2 }); } }
   projectile(p, el, dt) {
