@@ -1,4 +1,4 @@
-// 구워둔 인체(assets/*.bin)를 불러와 피부, 천, 가죽, 머리카락 재질을 입힌다.
+// 구워둔 인체(assets/*.js, base64 로 감싼 이진 자료)를 불러와 피부, 천, 가죽, 머리카락 재질을 입힌다.
 import * as T from '../vendor/three.module.min.js';
 import { Rig } from './rig.js';
 const A = new URL('../assets/', import.meta.url).href, cache = new Map(), tex = new Map(), TY = { v: Int16Array, dm: Int16Array, n: Int8Array, si: Uint8Array, sw: Uint8Array, uv: Uint16Array, lo: Uint8Array, i: Uint16Array };
@@ -8,7 +8,7 @@ let aniso = 4; export const setAniso = n => { aniso = n; };
 export function texture(url, srgb = true) { if (!tex.has(url)) tex.set(url, new Promise((ok, no) => new T.TextureLoader().load(url, t => { if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; t.flipY = true; ok(t); }, undefined, no))); return tex.get(url); }
 export async function loadHuman(id) {
   if (!cache.has(id)) cache.set(id, (async () => {
-    const r = await fetch(`${A}${id}.bin`); if (!r.ok) throw new Error(id + ' ' + r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), base = 4 + n;
+    const s = atob((await import(`${A}${id}.js`)).default), u8 = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i); const b = u8.buffer, n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), base = 4 + n;
     for (const p of h.parts) {
       const g = p.g = new T.BufferGeometry(), get = k => new TY[k](b, base + p[k][0], p[k][1]), F = (a, s) => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] * s; return o; };
       g.setAttribute('position', new T.BufferAttribute(F(get('v'), 1 / 12000), 3)); g.setAttribute('normal', new T.BufferAttribute(get('n'), 3, true)); g.setAttribute('skinIndex', new T.BufferAttribute(get('si'), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(get('sw'), 4, true)); if (p.uv) g.setAttribute('uv', new T.BufferAttribute(get('uv'), 2, true));

@@ -1,5 +1,6 @@
 """캐릭터 6명을 구워 assets/ 에 저장한다.  python3 tools/bake.py [이름 ...]
 재료: MakeHuman 기본 인체와 변형값, ara3d-data 묶음(피부, 머리, 눈). 모두 CC0. 자세한 출처는 assets/CREDITS.txt"""
+import base64
 import sys, shutil, warnings
 warnings.filterwarnings('ignore')
 from human import *; from sew import *
@@ -187,7 +188,7 @@ class Man:
             if lo is not None and np.any(lo): d['lo'] = put(np.round(np.clip(lo, 0, 2) * 100).astype('u1'))
             if 'dm' in m: d['dm'] = put(np.round(m['dm'] * 12000).astype('<i2'))
             assert len(m['v']) < 65536; d['i'] = put(m['i'].astype('<u2')); head['parts'].append(d); tri += len(m['i'])
-        h = json.dumps(head, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4); raw = struct.pack('<I', len(h)) + h + buf; open(f'{OUT}/{s.n}.bin', 'wb').write(raw); print('  ', s.n, '삼각형', tri, '크기', len(raw) // 1024, 'KB', {p[0]: len(p[2]['i']) for p in P})
+        h = json.dumps(head, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4); raw = struct.pack('<I', len(h)) + h + buf; open(f'{OUT}/{s.n}.js', 'w').write('export default "' + base64.b64encode(raw).decode() + '";\n'); print('  ', s.n, '삼각형', tri, '크기', len(raw) // 1024, 'KB', {p[0]: len(p[2]['i']) for p in P})
 
 from wear import WEAR
 if __name__ == '__main__':
