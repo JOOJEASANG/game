@@ -1,0 +1,131 @@
+// 뼈대, 자세 보간, 역운동학(IK). 화면과 무관해서 Node 테스트에서도 그대로 쓴다.
+// 좌표: +x 앞, +y 위, +z 오른쪽. 각도는 도 단위, yaw + 는 오른쪽으로 돌기.
+import { Vector3 as V, Quaternion as Q } from '../vendor/three.module.min.js';
+
+export const SK = { H0: .93, hipY: -.04, hipZ: .095, th: .44, sh: .42, ank: .07, shZ: .195, ua: .3, fa: .28 };
+export const BONES = ['pelvis', 'belly', 'chest', 'head', 'uaL', 'faL', 'haL', 'uaR', 'faR', 'haR', 'thL', 'shL', 'ftL', 'thR', 'shR', 'ftR'];
+const NUM = ['x', 'y', 'z', 'yaw', 'pit', 'rol', 'ben', 'sid', 'tw', 'hp', 'hy', 'lk'];
+const OFF = { lh: 12, rh: 15, lf: 18, rf: 21, le: 24, re: 27 };
+export const N = 30;
+const D = Math.PI / 180, AX = new V(1, 0, 0), AY = new V(0, 1, 0), AZ = new V(0, 0, 1);
+const qa = new Q(), qb = new Q(), qc = new Q();
+
+function rootQ(yaw, pit, rol, out) {
+  return out.setFromAxisAngle(AY, -yaw * D).multiply(qa.setFromAxisAngle(AZ, -pit * D)).multiply(qb.setFromAxisAngle(AX, rol * D));
+}
+function chestQ(root, tw, ben, sid, out) {
+  return out.copy(root).multiply(qa.setFromAxisAngle(AY, -tw * D)).multiply(qb.setFromAxisAngle(AZ, -ben * D)).multiply(qc.setFromAxisAngle(AX, sid * D));
+}
+
+export const STANCE = {
+  x: 0, y: -.07, z: 0, yaw: 38, pit: 0, rol: 0, ben: 9, sid: 0, tw: 0, hp: 0, hy: 0, lk: 1,
+  lh: [.44, 1.27, -.1], rh: [.24, 1.22, .14], lf: [.25, 0, -.12], rf: [-.27, 0, .16], le: [-.35, -1, -.5], re: [-.35, -1, .5],
+};
+
+// 드문드문 적은 자세를 숫자 배열로 바꾼다. 소문자 손발은 바닥 기준 위치, 대문자는 골반 기준 위치.
+export function compile(sp, base = STANCE) {
+  const o = { ...base, ...sp }, a = new Float32Array(N);
+  NUM.forEach((k, i) => { a[i] = o[k]; });
+  const q = rootQ(o.yaw, o.pit, o.rol, new Q()), qi = q.clone().invert(), pel = new V(o.x, SK.H0 + o.y, o.z);
+  const off = d => Math.abs(d - 360 * Math.round(d / 360)), flipped = off(o.pit) > 30 || off(o.rol) > 30;
+  const bq = rootQ(base.yaw, base.pit, base.rol, new Q()), bqi = bq.clone().invert(), bp = new V(base.x, SK.H0 + base.y, base.z);
+  for (const k of ['lh', 'rh', 'lf', 'rf']) {
+    const up = k.toUpperCase(); let v;
+    if (sp[up]) v = new V(...sp[up]);
+    else if (sp[k]) v = new V(...sp[k]).sub(pel).applyQuaternion(qi);
+    else if (k[1] === 'h') {
+      const c0 = chestQ(new Q(), base.tw, base.ben, base.sid, new Q()).invert(), c1 = chestQ(new Q(), o.tw, o.ben, o.sid, new Q());
+      v = new V(...base[k]).sub(bp).applyQuaternion(bqi).applyQuaternion(c0).applyQuaternion(c1);
+    } else if (flipped) v = new V(...base[k]).sub(bp).applyQuaternion(bqi);
+    else v = new V(...base[k]).sub(pel).applyQuaternion(qi);
+    v.toArray(a, OFF[k]);
+  }
+  a.set(o.le, OFF.le); a.set(o.re, OFF.re);
+  return a;
+}
+
+const ease = {
+  in: t => t * t, out: t => 1 - (1 - t) * (1 - t) * (1 - t), io: t => t * t * (3 - 2 * t), lin: t => t,
+};
+export function lerpPose(a, b, t, out) { for (let i = 0; i < N; i++) out[i] = a[i] + (b[i] - a[i]) * t; return out; }
+
+// keys: [{t, p, e}], from: 시작 자세, end: 끝나고 돌아갈 자세
+export function sample(keys, t, from, end, endT, out) {
+  let pt = 0, pp = from, k;
+  for (let i = 0; i <= keys.length; i++) {
+    if (i < keys.length) k = keys[i]; else { if (!end) return lerpPose(pp, pp, 0, out); k = { t: endT, p: end, e: 'io', wrap: 1 }; }
+    if (t <= k.t || (k.wrap)) {
+      const u = Math.min(1, Math.max(0, (t - pt) / Math.max(1e-6, k.t - pt)));
+      lerpPose(pp, k.p, ease[k.e || 'io'](u), out);
+      if (k.wrap) for (const j of [3, 4, 5]) { // 회전기술은 한 바퀴 돈 만큼 이어서 돌아온다
+        const e = k.p[j] + 360 * Math.round((pp[j] - k.p[j]) / 360); out[j] = pp[j] + (e - pp[j]) * ease.io(u);
+      }
+      return out;
+    }
+    pt = k.t; pp = k.p;
+  }
+  return out;
+}
+
+export function makeRig() {
+  const r = { pos: {}, q: {} };
+  for (const b of BONES) { r.pos[b] = new V(); r.q[b] = new Q(); }
+  r.tip = { lh: new V(), rh: new V(), lf: new V(), rf: new V(), hd: new V(), lk: new V(), rk: new V(), le: new V(), re: new V() };
+  return r;
+}
+
+const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), t5 = new V(), nn = new V(), xx = new V(), yy = new V(), rq = new Q(), cq = new Q(), hq = new Q();
+const M = { a: new V(), b: new V(), c: new V() };
+function basis(y, z, out) { // y축과 z축으로 회전 만들기
+  xx.crossVectors(y, z).normalize(); yy.copy(y).normalize(); nn.crossVectors(xx, yy);
+  const m = [xx.x, yy.x, nn.x, xx.y, yy.y, nn.y, xx.z, yy.z, nn.z], tr = m[0] + m[4] + m[8];
+  let s;
+  if (tr > 0) { s = .5 / Math.sqrt(tr + 1); out.set((m[7] - m[5]) * s, (m[2] - m[6]) * s, (m[3] - m[1]) * s, .25 / s); }
+  else if (m[0] > m[4] && m[0] > m[8]) { s = 2 * Math.sqrt(1 + m[0] - m[4] - m[8]); out.set(.25 * s, (m[1] + m[3]) / s, (m[2] + m[6]) / s, (m[7] - m[5]) / s); }
+  else if (m[4] > m[8]) { s = 2 * Math.sqrt(1 + m[4] - m[0] - m[8]); out.set((m[1] + m[3]) / s, .25 * s, (m[5] + m[7]) / s, (m[2] - m[6]) / s); }
+  else { s = 2 * Math.sqrt(1 + m[8] - m[0] - m[4]); out.set((m[2] + m[6]) / s, (m[5] + m[7]) / s, .25 * s, (m[3] - m[1]) / s); }
+  return out.normalize();
+}
+function limb(root, target, pole, l1, l2, sgn, r, A, B) {
+  const d = t1.subVectors(target, root); let len = d.length() || 1e-4; const dir = t2.copy(d).divideScalar(len);
+  len = Math.min(l1 + l2 - .004, Math.max(Math.abs(l1 - l2) + .06, len));
+  const pp = t3.copy(pole).addScaledVector(dir, -pole.dot(dir)); if (pp.lengthSq() < 1e-5) pp.set(0, 1, 0).addScaledVector(dir, -dir.y); pp.normalize();
+  const a = (l1 * l1 - l2 * l2 + len * len) / (2 * len), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  const mid = M.a.copy(root).addScaledVector(dir, a).addScaledVector(pp, h), end = M.b.copy(root).addScaledVector(dir, len);
+  const z = M.c.crossVectors(pp, t4.copy(dir).negate()).multiplyScalar(sgn).normalize();
+  r.pos[A].copy(root); basis(t4.subVectors(root, mid), z, r.q[A]);
+  r.pos[B].copy(mid); basis(t4.subVectors(mid, end), z, r.q[B]);
+  return end;
+}
+
+export function solve(p, r, floor = 0) {
+  const pel = r.pos.pelvis.set(p[0], SK.H0 + p[1], p[2]); rootQ(p[3], p[4], p[5], rq); r.q.pelvis.copy(rq);
+  chestQ(rq, p[8], p[6], p[7], cq); r.q.chest.copy(cq); r.q.belly.copy(rq).slerp(cq, .5);
+  r.pos.belly.copy(pel).add(t5.set(0, .1, 0).applyQuaternion(rq));
+  r.pos.chest.copy(r.pos.belly).add(t5.set(0, .12, 0).applyQuaternion(r.q.belly));
+  // 머리는 상대를 바라보려 한다
+  hq.copy(cq); const look = p[11] * .8 * Math.max(0, Math.min(1, 2 - hq.angleTo(qa.identity()) / 1.3)); hq.slerp(qa.identity(), look);
+  hq.multiply(qa.setFromAxisAngle(AY, -p[10] * D)).multiply(qb.setFromAxisAngle(AZ, -p[9] * D)); r.q.head.copy(hq);
+  r.pos.head.copy(r.pos.chest).add(t5.set(0, .3, 0).applyQuaternion(cq));
+  r.tip.hd.copy(r.pos.head).add(t5.set(.08, .14, 0).applyQuaternion(hq));
+  for (const s of ['L', 'R']) {
+    const sg = s === 'L' ? -1 : 1, h = OFF[s === 'L' ? 'lh' : 'rh'], e = OFF[s === 'L' ? 'le' : 're'], f = OFF[s === 'L' ? 'lf' : 'rf'], lo = s.toLowerCase();
+    const sh = new V(0, .2, sg * SK.shZ).applyQuaternion(cq).add(r.pos.chest);
+    const tg = new V(p[h], p[h + 1], p[h + 2]).applyQuaternion(rq).add(pel);
+    const end = limb(sh, tg, new V(p[e], p[e + 1], p[e + 2]).applyQuaternion(cq), SK.ua, SK.fa, -1, r, 'ua' + s, 'fa' + s);
+    r.pos['ha' + s].copy(end); r.q['ha' + s].copy(r.q['fa' + s]);
+    r.tip[lo + 'h'].copy(end).add(t5.set(0, -.1, 0).applyQuaternion(r.q['fa' + s])); r.tip[lo + 'e'].copy(r.pos['fa' + s]);
+    const hip = new V(0, SK.hipY, sg * SK.hipZ).applyQuaternion(rq).add(pel);
+    const bt = new V(p[f], p[f + 1], p[f + 2]), ft = bt.clone().applyQuaternion(rq).add(pel);
+    ft.y = Math.max(ft.y, floor) + SK.ank;
+    const db = bt.set(p[f], p[f + 1] - SK.hipY, p[f + 2] - sg * SK.hipZ).normalize(), pl = new V(-db.y, db.x, 0), w = 1 - Math.min(1, pl.length() * 1.6);
+    pl.x += .5 * w; pl.y += .8 * w; pl.z += sg * .16;
+    const an = limb(hip, ft, pl.applyQuaternion(rq), SK.th, SK.sh, 1, r, 'th' + s, 'sh' + s);
+    r.pos['ft' + s].copy(an); r.tip[lo + 'k'].copy(r.pos['sh' + s]);
+    // 발: 땅에 닿으면 평평하게, 뜨면 정강이를 따라간다
+    const g = Math.min(1, Math.max(0, (an.y - floor - SK.ank - .02) / .18)), fq = r.q['ft' + s];
+    fq.setFromAxisAngle(AY, -(p[3] * .6 + sg * 12) * D); hq.copy(r.q['sh' + s]).multiply(qa.setFromAxisAngle(AZ, -.45)); fq.slerp(hq, g);
+    r.tip[lo + 'f'].copy(an).add(t5.set(.09, -.03, 0).applyQuaternion(fq));
+  }
+  return r;
+}
