@@ -44,36 +44,58 @@ export function compile(sp, base = STANCE) {
   return a;
 }
 
-// 'in' 은 터지는 순간: 골반(첫 값)이 먼저 돌고 손발(둘째 값)이 채찍처럼 뒤따라 온다.
-const ease = {
-  in: [t => t ** 1.9, t => t ** 3], out: [t => 1 - (1 - t) ** 3, t => 1 - (1 - t) ** 3], io: [t => t * t * (3 - 2 * t), t => t * t * (3 - 2 * t)], lin: [t => t, t => t],
-  cock: [t => 1 - (1 - t) ** 2.4, t => 1 - (1 - t) ** 3],
-};
 const wa = new V(), wb = new V(), wq = new Q(), wp = new V();
-function footWorld(p, i, out) { return out.set(p[i], p[i + 1], p[i + 2]).applyQuaternion(rootQ(p[3], p[4], p[5], wq)).add(wp.set(p[0], SK.H0 + p[1], p[2])); }
+export function footWorld(p, i, out) { return out.set(p[i], p[i + 1], p[i + 2]).applyQuaternion(rootQ(p[3], p[4], p[5], wq)).add(wp.set(p[0], SK.H0 + p[1], p[2])); }
 // 두 자세를 섞는다. 양쪽 모두 땅을 딛는 발은 바닥에서 미끄러지지 않게 한다.
 export function lerpPose(a, b, t, out, t2 = t) {
   const pl = [0, 0], w = [null, null];
   for (let k = 0; k < 2; k++) { const i = 18 + k * 3; if (Math.abs(a[4] - b[4]) + Math.abs(a[5] - b[5]) > 200) break; footWorld(a, i, wa); footWorld(b, i, wb); if (wa.y < .07 && wb.y < .07 && wa.y > -.12 && wb.y > -.12) { pl[k] = 1; w[k] = [wa.x + (wb.x - wa.x) * t2, wa.y + (wb.y - wa.y) * t2 + (Math.hypot(wa.x - wb.x, wa.z - wb.z) > .12 ? Math.sin(Math.PI * t2) * .05 : 0), wa.z + (wb.z - wa.z) * t2]; } }
   for (let i = 0; i < N; i++) out[i] = a[i] + (b[i] - a[i]) * (i < 9 ? t : t2);
-  if (pl[0] || pl[1]) { rootQ(out[3], out[4], out[5], wq).invert(); for (let k = 0; k < 2; k++) if (pl[k]) { const i = 18 + k * 3; wa.set(w[k][0] - out[0], w[k][1] - SK.H0 - out[1], w[k][2] - out[2]).applyQuaternion(wq); out[i] = wa.x; out[i + 1] = wa.y; out[i + 2] = wa.z; } }
+  PL[0] = pl[0]; PL[1] = pl[1]; if (pl[0] || pl[1]) { rootQ(out[3], out[4], out[5], wq).invert(); for (let k = 0; k < 2; k++) if (pl[k]) { const i = 18 + k * 3; wa.set(w[k][0] - out[0], w[k][1] - SK.H0 - out[1], w[k][2] - out[2]).applyQuaternion(wq); out[i] = wa.x; out[i + 1] = wa.y; out[i + 2] = wa.z; } }
   return out;
 }
+
+// 여러 자세를 한 줄기 곡선으로 잇는다. 자세마다 멈추지 않고 속도를 이어 가며 지나간다.
+// e 가 'in' 인 자세(맞는 순간)는 골반이 먼저 나가고 손발이 채찍처럼 뒤따라 가장 빠를 때 닿는다.
+const hm = (a, b) => (a * b <= 0 ? 0 : 2 * a * b / (a + b)), her = (u, m0, m1) => { const v = u * u, w = v * u; return (w - 2 * v + u) * m0 + 3 * v - 2 * w + (w - v) * m1; };
+export function spline(K, t, out) {
+  const L = K.length - 1; if (t <= K[0].t || !L) return lerpPose(K[0].p, K[0].p, 0, out); if (t >= K[L].t) return lerpPose(K[L].p, K[L].p, 0, out);
+  let i = 1; while (K[i].t < t) i++; const A = K[i - 1], B = K[i], P = K[i - 2], Q = K[i + 1], h = B.t - A.t, u = (t - A.t) / h, hit = B.e === 'in', aft = A.e === 'in', a = A.p, b = B.p;
+  lerpPose(a, b, u, out, hit ? her(u, .3, 2.2) : u * u * (3 - 2 * u)); const f0 = PL[0], f1 = PL[1], pv = SAVE; pv.set(out);
+  for (let c = 0; c < N; c++) {
+    const s = (b[c] - a[c]) / h; if (!s) { out[c] = a[c]; continue; } const s0 = P ? (a[c] - P.p[c]) / (A.t - P.t) : 0, s2 = Q ? (Q.p[c] - b[c]) / (Q.t - B.t) : 0; let m0 = hm(s0, s) / s, m1 = hm(s, s2) / s;
+    if (aft) m0 = s0 * s > 0 ? Math.min(Math.abs(s0 / s) * 1.6, 2.6) : 0; if (hit) { m0 *= c < 9 ? 1 : .4; m1 = c < 9 ? 1.5 : 2.4; }
+    out[c] = a[c] + (b[c] - a[c]) * her(u, m0, m1);
+  }
+  // 두 자세 모두 딛고 있는 발은 바닥 기준으로 옮긴다
+  if (f0 || f1) { footWorldAll(pv); for (let k = 0; k < 2; k++) if (k ? f1 : f0) setFoot(out, 18 + k * 3, FW[k].x, FW[k].y, FW[k].z); }
+  return out;
+}
+const SAVE = new Float32Array(N), FW = [new V(), new V()], PL = [0, 0];
+function footWorldAll(p) { footWorld(p, 18, FW[0]); footWorld(p, 21, FW[1]); }
+export function setFoot(o, i, x, y, z) { wa.set(x - o[0], y - SK.H0 - o[1], z - o[2]).applyQuaternion(rootQ(o[3], o[4], o[5], wq).invert()); o[i] = wa.x; o[i + 1] = wa.y; o[i + 2] = wa.z; }
 
 const wr = new Float32Array(N);
 // keys: [{t, p, e}], from: 시작 자세, end: 끝나고 돌아갈 자세
 export function sample(keys, t, from, end, endT, out) {
-  let pt = 0, pp = from, k;
-  for (let i = 0; i <= keys.length; i++) {
-    if (i < keys.length) k = keys[i]; else { if (!end) return lerpPose(pp, pp, 0, out); wr.set(end); for (const j of [3, 4, 5]) wr[j] += 360 * Math.round((pp[j] - end[j]) / 360); k = { t: endT, p: wr, e: 'io', wrap: 1 }; } // 회전기술은 돈 만큼 이어서 돌아온다
-    if (t <= k.t || (k.wrap)) {
-      const u = Math.min(1, Math.max(0, (t - pt) / Math.max(1e-6, k.t - pt)));
-      const E = ease[k.e || 'io']; lerpPose(pp, k.p, E[0](u), out, E[1](u));
-      return out;
-    }
-    pt = k.t; pp = k.p;
+  const K = keys[0].t > 0 ? [{ t: 0, p: from }, ...keys] : keys.slice(), z = K[K.length - 1];
+  if (end) { wr.set(end); for (const j of [3, 4, 5]) wr[j] += 360 * Math.round((z.p[j] - end[j]) / 360); K.push({ t: Math.max(endT, z.t + .01), p: wr }); } // 회전기술은 돈 만큼 이어서 돌아온다
+  return spline(K, t, out);
+}
+
+// 몸의 관성: 목표 자세를 무게 있는 용수철로 따라간다. 동작이 바뀌어도 속도가 이어지고, 멈출 때는 살짝 지나쳤다 돌아온다.
+const FW0 = [36, 36, 36, 42, 36, 36, 29, 29, 29, 25, 25, 22], FZ0 = [1, .95, 1, .92, .92, .92, .72, .72, .72, .66, .66, 1];
+const WF = Float32Array.from({ length: N }, (_, i) => (i < 12 ? FW0[i] : i < 18 ? 42 : i < 24 ? 50 : 30)), ZF = Float32Array.from({ length: N }, (_, i) => (i < 12 ? FZ0[i] : i < 18 ? .78 : i < 24 ? .9 : 1));
+export class Flow {
+  constructor() { this.s = new Float32Array(N); this.v = new Float32Array(N); this.p = new Float32Array(N); this.fresh = 1; }
+  shift(j, d) { this.s[j] += d; this.p[j] += d; }
+  step(o, dt, stiff, rdt) {
+    const { s, v, p } = this; if (this.fresh) { s.set(o); p.set(o); v.fill(0); this.fresh = 0; return s; } if (dt <= 0) return s;
+    for (const j of [3, 4, 5]) { const d = o[j] - p[j]; if (Math.abs(d) > 270) this.shift(j, 360 * Math.round(d / 360)); }
+    const n = Math.max(1, Math.ceil(dt * 300)), h = dt / n, q = Math.max(dt, rdt);
+    for (let i = 0; i < N; i++) { const w = WF[i] * stiff, z = 2 * ZF[i] * w, d = o[i] - p[i], tv = d / q; let S = s[i], U = v[i]; for (let k = 1; k <= n; k++) { U += (w * w * (p[i] + d * k / n - S) + z * (tv - U)) * h; S += U * h; } s[i] = S; v[i] = U; p[i] = o[i]; }
+    return s;
   }
-  return out;
 }
 
 export function makeRig() {

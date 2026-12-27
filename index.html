@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div id="app">
 <canvas id="view" aria-label="대전 화면"></canvas>
 <div id="flash"></div><div id="vig"></div><div id="wipe"></div>
 
@@ -21,7 +22,7 @@
     <button class="nav" data-mode="cpu">자유 대전<small>컴퓨터와 한판</small></button>
     <button class="nav" data-mode="two">2인 대전<small>한 키보드로 둘이서</small></button>
     <button class="nav" data-mode="train">연습<small>기술과 연속기 익히기</small></button>
-    <div class="row"><button class="nav sm" id="btnHow">조작법</button><button class="nav sm" id="btnDiff">난이도 보통</button><button class="nav sm" id="btnLook">그림체 만화풍</button><button class="nav sm" id="btnSnd">소리 켬</button></div>
+    <div class="row"><button class="nav sm" id="btnHow">조작법</button><button class="nav sm" id="btnDiff">난이도 보통</button><button class="nav sm" id="btnLook">그림체 만화풍</button><button class="nav sm" id="btnSnd">소리 켬</button><button class="nav sm" id="btnFull" hidden>전체 화면</button></div>
   </nav>
 </section>
 
@@ -49,6 +50,7 @@
   <ul><li>손만 연타해도 연속기가 나갑니다. 방향키와 섞으면 다른 기술이 됩니다.</li><li>↘손이나 ↘발로 띄운 뒤 계속 때리면 공중 연속기입니다.</li><li>맞는 도중에 기가 1칸 있으면 필살로 탈출합니다.</li><li>하단 공격은 앉아서 가드(↓와 A), 중단은 서서 가드합니다.</li></ul>
   <p>2인 대전은 1P가 WASD와 F 손, G 발, H 가드, T 잡기, Y 필살. 2P가 방향키와 , 손, . 발, / 가드, ; 잡기, ' 필살입니다. 휴대폰에서는 화면 버튼이 나오고, 게임패드도 됩니다.</p></div></section>
 <section id="result" class="scr"><div class="rbox"><img id="rimg" alt=""><div><small id="rsub"></small><h2 id="rttl"></h2><p id="rline"></p><div class="row" id="rbtn"></div></div></div></section>
+</div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

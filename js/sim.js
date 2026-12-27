@@ -272,13 +272,13 @@ export class Sim {
     f.contact = 1;
     // 저스트 가드
     if (this.tick <= o.parryT && (o.free || o.state === 'bstun') && !o.air && !m.ult) {
-      o.parryT = 0; o.set('parry', 20); this.face(o); o.inv = 12; o.gauge = Math.min(200, o.gauge + 30); this.hitstop = 14; this.slowmo(.5, 10); this.ev('parry', { i: o.i, ...p });
+      o.parryT = 0; o.set('parry', 20); this.face(o); o.inv = 12; o.gauge = Math.min(200, o.gauge + 30); this.hitstop = 10; this.slowmo(.5, 12); this.ev('parry', { i: o.i, ...p });
       if (!proj) { f.set('hit', 46); f.react = 'stag'; f.vx = -f.fx * .05; f.vz = -f.fz * .05; } return;
     }
     if (this.canGuard(o, m.lv, f)) {
       const left = proj ? 14 : Math.max(0, m.f[0] + m.f[1] + m.f[2] - f.t); o.set('bstun', clamp(left + m.ba, 8, 40)); const k = .05 + m.kb * .25; o.vx = f.fx * k; o.vz = f.fz * k;
       if (m.id === 'sp1' || m.ult || m.id.length > 3) o.hp = Math.max(1, o.hp - d * .12); o.gauge = Math.min(200, o.gauge + d * .5); f.gauge = Math.min(200, f.gauge + d * .5);
-      this.hitstop = m.d > 18 ? 8 : 5; this.ev('block', { i: o.i, big: m.d > 18, ...p }); return;
+      this.hitstop = m.d > 18 ? 6 : 4; this.ev('block', { i: o.i, big: m.d > 18, ...p }); return;
     }
     // 버티기 기술은 맞아도 멈추지 않는다
     if (o.state === 'move' && o.armor && o.t < o.move.f[0] + o.move.f[1] && m.lv !== 'L' && !m.ult) { o.hp = Math.max(1, o.hp - d * .5); o.flash = 8; this.hitstop = 6; this.ev('armor', { i: o.i, ...p }); this.ev('hurt', { i: o.i, d: d * .5 }); return; }
@@ -289,7 +289,7 @@ export class Sim {
     o.combo++; o.comboDmg += d; const dead = this.phase === 'fight' && o.hp - d <= 0; o.hp = Math.max(0, o.hp - d); if (this.o.train && o.hp <= 0) o.hp = 1;
     f.gauge = Math.min(200, f.gauge + d * 1.25); o.gauge = Math.min(200, o.gauge + d * .9);
     const last = f.hits >= multi || proj, big = m.d / multi > 15 || (last && m.d > 22);
-    this.hitstop = dead && !this.o.train ? 20 : big ? 12 : multi > 1 ? 5 : m.d > 10 ? 8 : 6;
+    this.hitstop = dead && !this.o.train ? 15 : big ? 9 : multi > 1 ? 3 : m.d > 10 ? 6 : 4;
     this.ev('hit', { i: o.i, d, big, counter, lv: m.lv, el: f.c.el, limb: m.limb, combo: o.combo, dir: { x: f.fx, z: f.fz }, sp: m.id === 'sp1', ...p }); this.ev('hurt', { i: o.i, d });
     if (m.ult) { this.startUlt(f, o); return; }
     if (last && !dead && (counter && big || m.id === 'sp1')) this.slowmo(.3, 11);
@@ -350,7 +350,7 @@ export class Sim {
       const c = Math.cos(an), s = Math.sin(an), fx = S.fx * c - S.fz * s, fz = S.fz * c + S.fx * s;
       const ap = T.ap ? path(T.ap, S.t, k => k[1]) * sc : 0; a.x = S.x + fx * ap; a.z = S.z + fz * ap; a.fx = fx; a.fz = fz; d.fx = -fx; d.fz = -fz; d.x = S.x + fx * px; d.z = S.z + fz * px;
       if (T.spin && S.t > T.spin[0] && S.t < T.spin[1] && S.t % 9 === 0) this.ev('whirl', { x: d.x, y: d.y + .3, z: d.z });
-      const h = T.hits[S.h]; if (h && S.t >= h[0]) { S.h++; const last = S.h === T.hits.length; this.hurt(d, a, (h[1] + (last ? S.bonus * .4 : 0)) * a.c.pow * (h[2] === 'hit' ? 1 : .92), h[2] !== 'hit', { x: d.x, y: Math.max(.2, d.y + (h[2] === 'slam' ? .1 : 1)), z: d.z }); this.hitstop = h[2] === 'hit' ? 6 : 12; if (h[2] === 'slam') this.ev('quake', { x: d.x, z: d.z, big: 1 }); }
+      const h = T.hits[S.h]; if (h && S.t >= h[0]) { S.h++; const last = S.h === T.hits.length; this.hurt(d, a, (h[1] + (last ? S.bonus * .4 : 0)) * a.c.pow * (h[2] === 'hit' ? 1 : .92), h[2] !== 'hit', { x: d.x, y: Math.max(.2, d.y + (h[2] === 'slam' ? .1 : 1)), z: d.z }); this.hitstop = h[2] === 'hit' ? 4 : 9; if (h[2] === 'slam') this.ev('quake', { x: d.x, z: d.z, big: 1 }); }
       if (S.t >= T.dur) { this.script = null; this.wall(a, 1); this.wall(d, 1); d.y = 0; d.vx = d.vz = d.vy = 0; a.vx = a.vz = 0; this.toDown(d); a.set('idle'); this.face(a); d.combo = 1; if (d.hp <= 0) this.finish('ko'); }
       return;
     }
@@ -362,7 +362,7 @@ export class Sim {
     const n = st.mh || 1, hitAt = i => s + Math.floor(i * (ac - 1) / Math.max(1, n));
     if (S.h < n && S.st >= hitAt(S.h)) {
       S.h++; d.sv = st.v; d.svT = S.st; d.anim++; d.react = st.v; const big = st.end || st.vy !== undefined;
-      this.hurt(d, a, st.d / n * a.c.pow, big, { x: d.x - dx * .15, y: d.y + (st.v === 'hitM' ? 1 : st.v === 'hitL' ? .4 : 1.35), z: d.z - dz * .15 }); this.hitstop = st.end ? 16 : n > 1 ? 2 : 5;
+      this.hurt(d, a, st.d / n * a.c.pow, big, { x: d.x - dx * .15, y: d.y + (st.v === 'hitM' ? 1 : st.v === 'hitL' ? .4 : 1.35), z: d.z - dz * .15 }); this.hitstop = st.end ? 11 : n > 1 ? 1 : 3;
       if (st.sh) this.ev('quake', { x: d.x, z: d.z, big: 1 }); if (st.end && S.h === n) { this.slow = .35; this.slowT = 34; this.ev('finalHit', { i: a.i, x: d.x, y: d.y + 1, z: d.z }); }
       if (st.end && S.h === n) { S.rel = 1; const slam = st.v === 'slam'; d.set('air'); d.react = 'air'; d.y = Math.max(d.y, .1); d.vy = slam ? .1 : .13; d.vx = dx * (slam ? .05 : .2); d.vz = dz * (slam ? .05 : .2); d.spin = 1; d.flip = 0; d.v0 = d.vy; if (d.hp <= 0) this.finish('ko'); }
     }

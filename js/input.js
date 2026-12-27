@@ -7,7 +7,7 @@ export const KEYS = {
 };
 export class Input {
   constructor() {
-    this.down = new Set(); this.hit = new Set(); this.touch = {}; this.thit = {}; this.onKey = null; this.active = false;
+    this.down = new Set(); this.hit = new Set(); this.touch = {}; this.thit = {}; this.onKey = null; this.active = false; this.rot = false;
     addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (this.onKey && this.onKey(e)) { e.preventDefault(); return; } if (/^(Arrow|Space|Slash|Quote)/.test(e.code) && this.active) e.preventDefault(); if (!e.repeat) { this.down.add(e.code); this.hit.add(e.code); } });
     addEventListener('keyup', e => this.down.delete(e.code)); addEventListener('blur', () => this.clear());
   }
@@ -19,7 +19,7 @@ export class Input {
     this.hit.clear(); this.thit = {}; return out;
   }
   bindTouch(stick, knob, btns) {
-    let id = null, cx = 0, cy = 0; const set = (x, y) => { const d = Math.hypot(x, y), m = 46, k = d > m ? m / d : 1; knob.style.transform = `translate(${x * k}px,${y * k}px)`; const t = this.touch, p = { ...t }; t.u = t.d = t.l = t.r = 0; if (d > 14) { const a = Math.atan2(-y, x) / Math.PI * 180, w = c => Math.abs(((a - c + 540) % 360) - 180) < 67; if (w(0)) t.r = 1; if (w(180)) t.l = 1; if (w(90)) t.u = 1; if (w(-90)) t.d = 1; } for (const b of ['u', 'd', 'l', 'r']) if (t[b] && !p[b]) this.thit[b] = 1; };
+    let id = null, cx = 0, cy = 0; const set = (sx, sy) => { const x = this.rot ? sy : sx, y = this.rot ? -sx : sy, d = Math.hypot(x, y), m = 46, k = d > m ? m / d : 1; knob.style.transform = `translate(${x * k}px,${y * k}px)`; const t = this.touch, p = { ...t }; t.u = t.d = t.l = t.r = 0; if (d > 14) { const a = Math.atan2(-y, x) / Math.PI * 180, w = c => Math.abs(((a - c + 540) % 360) - 180) < 67; if (w(0)) t.r = 1; if (w(180)) t.l = 1; if (w(90)) t.u = 1; if (w(-90)) t.d = 1; } for (const b of ['u', 'd', 'l', 'r']) if (t[b] && !p[b]) this.thit[b] = 1; };
     stick.addEventListener('pointerdown', e => { e.preventDefault(); if (id !== null) return; id = e.pointerId; try { stick.setPointerCapture(id); } catch { /* 무시 */ } const r = knob.parentElement.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; set(e.clientX - cx, e.clientY - cy); });
     stick.addEventListener('pointermove', e => { if (e.pointerId === id) set(e.clientX - cx, e.clientY - cy); }); const up = e => { if (e.pointerId === id) { id = null; set(0, 0); } }; stick.addEventListener('pointerup', up); stick.addEventListener('pointercancel', up);
     for (const el of btns) { const ks = el.dataset.b.split(''), on = e => { e.preventDefault(); ks.forEach(k => { this.touch[k] = 1; this.thit[k] = 1; }); el.classList.add('on'); try { navigator.vibrate?.(8); } catch { /* 무시 */ } }, off = () => { ks.forEach(k => { this.touch[k] = 0; }); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(n, off); el.addEventListener('contextmenu', e => e.preventDefault()); }
