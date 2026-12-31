@@ -166,6 +166,11 @@ function camera(dt) {
   else {
     if (cine && cine.k !== 'ko') { cine = null; cut = 1; } const h = Math.max(pa.y, pb.y), half = sep / 2 + .82, sc = S ? .86 : 1; let D = clamp(half / th, 3.75, cam.aspect < 1 ? 26 : 13) * sc + h * .6 - zoom * .7; if (cine?.k === 'ko') { cine.t += dt; D *= .78; } cd = cut ? D : lerp(cd, D, 1 - Math.exp(-dt * (S ? 6 : D > cd ? 9 : 2.5))); let A = ca; if (cine?.k === 'ko') A += Math.min(.7, cine.t * .35); if (mode === 'demo') A += Math.sin(time * .16) * .5; { const low = [a, b].some(f => f.state === 'down' || f.state === 'getup') || (S && S.kind === 'throw' && S.t > 18); lowK += ((low ? 1 : 0) - lowK) * Math.min(1, dt * 5); } look.set(mx, 1.04 + h * (.5 - lowK * .3) - lowK * .3, mz); if (mode === 'demo' && cam.aspect > 1.1) { look.x -= Math.sin(A) * 1.35; look.z += Math.cos(A) * 1.35; } tp.set(look.x + Math.cos(A) * cd, Math.max(.36, .7 + cd * .07 - h * .2 - (sim.slow < .9 ? .3 : 0)), look.z + Math.sin(A) * cd);
   }
+  if (cine && stage.net) { // 철망 무대: 연출 카메라가 철망 밖이나 바로 앞에 놓이지 않게 안쪽으로 돌린다
+    const R = 5.6, dx = tp.x - look.x, dz = tp.z - look.z, at = q => { const c = Math.cos(q), s = Math.sin(q); return [look.x + dx * c - dz * s, look.z + dx * s + dz * c]; };
+    if (cut || cine.off === undefined) { let best = 0, br = 1e9; for (let i = 0; i <= 24; i++) { const q = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .26, r = Math.hypot(...at(q)); if (r < br - .01) { br = r; best = q; } if (r <= R) break; } cine.off = best; }
+    [tp.x, tp.z] = at(cine.off); const r = Math.hypot(tp.x, tp.z); if (r > R) { tp.x *= R / r; tp.z *= R / r; }
+  }
   const free = !cine; if (free) keepIn(tp, look, pa, pb, th, 1.05);
   snap = 0; if (cut) { cp.copy(tp); ct.copy(look); cv.set(0, 0, 0); lv.set(0, 0, 0); } else { const k = cine ? .17 : .13; damp(cp, tp, cv, k, dt); damp(ct, look, lv, k * .9, dt); }
   if (free) keepIn(cp, ct, pa, pb, th, .5);
