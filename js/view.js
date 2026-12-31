@@ -64,7 +64,7 @@ export class FighterView {
   }
   update(f, al, dt, sim) {
     const o = this.out, slow = sim.tempo ?? sim.slow; this.al = al; this.time += dt; const stop = sim.hitstop > 0 || sim.freeze > 0, t = Math.max(0, f.t - 1 + (stop ? 1 : al));
-    const px = this.prev.x, pz = this.prev.z; if (this.tk !== sim.tick) { this.p0 = this.p1 || { x: f.x, y: f.y, z: f.z }; this.p1 = { x: f.x, y: f.y, z: f.z }; this.tk = sim.tick; }
+    const px = this.prev.x, pz = this.prev.z; if (!this.p1 || this.tk !== sim.tick) { this.p0 = this.p1 || { x: f.x, y: f.y, z: f.z }; this.p1 = { x: f.x, y: f.y, z: f.z }; this.tk = sim.tick; }
     const a = stop ? 1 : al, A = this.p0, B = this.p1, far = Math.hypot(A.x - B.x, A.z - B.z) > .7, x = far ? B.x : A.x + (B.x - A.x) * a, y = A.y + (B.y - A.y) * a, z = far ? B.z : A.z + (B.z - A.z) * a;
     const mv = (x - px) * f.fx + (z - pz) * f.fz; if (Math.abs(mv) < .3) this.walk += mv; this.prev.set(x, y, z);
     // 방향이 갑자기 바뀌면 몸의 방향은 유지한 채 자세로 풀어준다

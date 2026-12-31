@@ -23,7 +23,7 @@ export function loadStage(i) {
       g.setAttribute('position', new T.BufferAttribute(P, 3)); if (p.uv) g.setAttribute('uv', new T.BufferAttribute(at('uv', Uint16Array), 2, true)); if (p.c && p.q) { g.setAttribute('tone', new T.BufferAttribute(at('c', Uint8Array), 3, true)); g.setAttribute('pid', new T.BufferAttribute(at('q', Uint8Array), 1, true)); }
       g.setIndex(new T.BufferAttribute(at('i', Uint32Array), 1)); out.push({ ...p, g, tex: p.map ? await texture(A + p.map) : null });
     })); return out;
-  })()); return cache.get(id);
+  })().catch(e => { cache.delete(id); throw e; })); return cache.get(id);
 }
 
 const NOISE = 'float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);} float fb(vec2 p){return vn(p)*.5+vn(p*2.1+3.)*.28+vn(p*4.3+7.)*.22;}';
@@ -53,6 +53,7 @@ function weather(kind, n) { // 비, 눈, 먼지, 재: 카메라 둘레의 상자
 
 export class Stage {
   constructor(scene, i, parts, q) { // q: 화질 { refl, gore, rain }
+    this.parts = parts;
     const D = this.def = STAGES[i], G = this.group = new T.Group(); this.i = i; this.scene = scene; this.time = 0; this.hype = 0; this.kill = []; this.flick = []; scene.add(G); scene.background = new T.Color(D.fog).multiplyScalar(.5); scene.fog = null;
     this.gore = new Gore(q.gore || BLOOD); const near = this.near = { cam: { value: new T.Vector3() }, mid: { value: new T.Vector3() }, hy: { value: 0 }, t: { value: 0 }, fl: { value: 1 } };
     for (const p of parts) {
@@ -118,6 +119,6 @@ export class Stage {
     for (const f of this.flick) { let k = 1; if (f.bad) { const w = Math.sin(t * 1.3 + f.s) + Math.sin(t * 3.1 + f.s * 2); k = w > 1.55 ? (Math.sin(t * 90 + f.s) > 0 ? .15 : 1) : 1; } else if (this.def.id === 'palace') k = .9 + .1 * Math.sin(t * 7 + f.s) * Math.sin(t * 3.7 + f.s); f.m.color.copy(f.c).multiplyScalar(k); }
     const s = this.sun, D = this.def, sw = this.hang ? Math.sin(t * .9) * .5 : 0; s.position.set(D.key[2][0] + mx + sw, D.key[2][1], D.key[2][2] + mz); s.target.position.set(mx, .6, mz); s.target.updateMatrixWorld(); this.flash.intensity *= Math.exp(-dt * 16); this.gore.update(dt);
   }
-  dispose() { this.scene.remove(this.group); this.group.traverse(o => { if (o.isMesh) o.material.dispose(); }); this.kill.forEach(t => t.dispose()); this.gore.t.dispose(); this.rt?.dispose(); this.sun.shadow.map?.dispose(); this.net?.geometry.dispose(); }
+  dispose() { this.scene.remove(this.group); this.group.traverse(o => { if (o.isMesh) o.material.dispose(); }); this.kill.forEach(t => t.dispose()); this.gore.t.dispose(); this.rt?.dispose(); this.sun.shadow.map?.dispose(); this.net?.geometry.dispose(); for (const p of this.parts) { p.g.dispose(); p.tex?.dispose(); } }
 }
 const FLIP = new T.Matrix4().makeScale(1, -1, 1), BIAS = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);

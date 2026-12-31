@@ -29,14 +29,16 @@ function size() {
 }
 addEventListener('resize', size);
 const need = c => human[c.id] ? Promise.resolve() : loadHuman(c.id).then(h => { human[c.id] = h; });
-function view(c, alt, slot) { const k = c.id + alt + slot; let v = views.get(k); if (!v) { if (views.size > 5) for (const [q, o] of views) if (!vs.includes(o)) { o.dispose(); views.delete(q); break; } views.set(k, v = new FighterView(c, alt, human[c.id])); } return v; }
+function view(c, alt, slot, busy) { // 최근에 쓴 몸 여섯 벌만 들고 있는다
+  const k = c.id + alt + slot; let v = views.get(k); if (v) views.delete(k); else { if (views.size > 5) for (const [q, o] of views) if (o !== busy && !vs.includes(o)) { o.dispose(); views.delete(q); break; } v = new FighterView(c, alt, human[c.id]); } views.set(k, v); return v;
+}
 async function setStage(i) { // 무대를 불러오고, 그 무대의 빛이 캐릭터에 비치게 한다
   const parts = await loadStage(i); if (stageI === i) { stage.reset(); return; } stage?.dispose(); stage = new Stage(scene, i, parts, Q); stageI = i; fx.setStage(stage); stage.gore.on = gore; const D = stage.def;
   const e = new T.Scene(), g = new T.PMREMGenerator(gl), hid = [stage.air, stage.rip, stage.ground].filter(Boolean); hid.forEach(o => { o.visible = false; }); stage.near.cam.value.set(0, 1.2, 0); stage.near.mid.value.set(0, 1.2, 0); e.background = new T.Color(D.amb[1]).multiplyScalar(.35); scene.remove(stage.group); stage.group.position.y = -1.2; e.add(stage.group); scene.environment?.dispose?.(); envT?.dispose(); envT = g.fromScene(e, .02, .05, 80); scene.environment = envT.texture; scene.environmentIntensity = D.env; g.dispose(); e.remove(stage.group); stage.group.position.y = 0; scene.add(stage.group); hid.forEach(o => { o.visible = true; });
 }
 let envT = null, lowK = 0;
 function setFight(a, b, o) {
-  vs.forEach(v => scene.remove(v.group)); sim = new Sim(a, b, o); vs = [view(a, 0, 0), view(b, a === b ? 1 : 0, 1)]; vs.forEach((v, i) => { scene.add(v.group); v.group.visible = true; v.reset(i ? Math.PI : 0); v.m.heal(); v.m.uni.uGore.value = gore; v.rim = stage.def.rim[0]; }); acc = 0; tempo = 1; ca = Math.PI / 2; cine = null; snap = 1; fx.clear(); stage?.reset();
+  vs.forEach(v => scene.remove(v.group)); sim = new Sim(a, b, o); const va = view(a, 0, 0); vs = [va, view(b, a === b ? 1 : 0, 1, va)]; vs.forEach((v, i) => { scene.add(v.group); v.group.visible = true; v.reset(i ? Math.PI : 0); v.m.heal(); v.m.uni.uGore.value = gore; v.rim = stage.def.rim[0]; }); acc = 0; tempo = 1; ca = Math.PI / 2; cine = null; snap = 1; fx.clear(); stage?.reset();
 }
 function music(i) { const s = i === undefined ? null : STAGES[i]; snd.music(...(s ? [s.bpm, s.root, s.mood] : [104, 45, 4])); }
 
@@ -70,13 +72,13 @@ function stepSel() {
 }
 function hover(i) { if (sel.step > 1) return; const k = sel.step ? 'b' : 'a'; if (sel[k] === i) return; sel[k] = i; info(sel.step ? $('#infR') : $('#infL'), ROSTER[i], sel.step && sel.a === sel.b, mode === 'two' ? (sel.step ? '2P' : '1P') : sel.step ? '상대' : '나'); preview(); if (touch) $$('#grid button').forEach((b, j) => b.classList.toggle('cur', j === i)); }
 function choose(i) {
-  if (busy) return;
+  if (busy || sel.step > 1) return;
   if (touch && (sel.step ? sel.b : sel.a) !== i) { hover(i); snd.play('move'); return; } hover(i); snd.play('big'); const f = sim.f[sel.step]; if (f.c === ROSTER[sel.step ? sel.b : sel.a]) f.set('win'); shake = .06;
   if (!sel.step) { store.set('last', sel.a); if (mode === 'arcade') { arcade = { me: sel.a, n: 0, order: ROSTER.map((_, j) => j).filter(j => j !== sel.a).sort(() => Math.random() - .5) }; busy = true; setTimeout(nextArcade, 650); return; } } sel.step++; if (sel.step === 2 && mode === 'train') { busy = true; setTimeout(() => begin(ROSTER[sel.a], ROSTER[sel.b], stageI), 500); return; } stepSel();
 }
 $('#select .back').onclick = () => { if (busy) return; if (sel.step) { sel.step--; sim.f.forEach(f => f.set('idle')); stepSel(); } else toTitle(); };
 function begin(a, b, st) {
-  busy = true; const got = Promise.all([need(a), need(b), loadStage(st)]); wipe(async () => { await got; await setStage(st); unwipe(); busy = false; setFight(a, b, { need: 2, time: 60, train: mode === 'train' }); ai = [null, mode === 'cpu' ? new AI(diff) : mode === 'arcade' ? new AI(Math.min(3, diff + (arcade.n > 2 ? 1 : 0))) : null]; hudInit(); paused = false; show('fight'); music(st); $('#tip').textContent = mode === 'two' ? '1P 이동 WASD, F 손, G 발, H 가드, T 잡기, Y 필살    2P 이동 방향키, , 손, . 발, / 가드, ; 잡기, \' 필살' : '← → 이동   S 손   D 발   A 가드   F 잡기   Space 필살   Esc 기술표'; });
+  busy = true; const got = Promise.all([need(a), need(b), loadStage(st)]); wipe(async () => { try { await got; await setStage(st); } catch { busy = false; unwipe(); toTitle(); say('다시 시도해 주세요', 'mid', 2.4); return; } unwipe(); busy = false; setFight(a, b, { need: 2, time: 60, train: mode === 'train' }); ai = [null, mode === 'cpu' ? new AI(diff) : mode === 'arcade' ? new AI(Math.min(3, diff + (arcade.n > 2 ? 1 : 0))) : null]; hudInit(); paused = false; show('fight'); music(st); $('#tip').textContent = mode === 'two' ? '1P 이동 WASD, F 손, G 발, H 가드, T 잡기, Y 필살    2P 이동 방향키, , 손, . 발, / 가드, ; 잡기, \' 필살' : '← → 이동   S 손   D 발   A 가드   F 잡기   Space 필살   Esc 기술표'; });
 }
 function nextArcade() { begin(ROSTER[arcade.me], ROSTER[arcade.order[arcade.n]], arcade.n % 4); }
 function wipe(f) { const w = $('#wipe'); w.className = 'in'; setTimeout(f, 330); }
@@ -96,7 +98,7 @@ function hud() {
   const s = sim.o.train ? '∞' : Math.ceil(sim.clock / 60); if (hud.s !== s) { hud.s = s; $('#clock b').textContent = s; $('#clock').classList.toggle('hot', s <= 10); }
 }
 function call(i, t) { if (mode === 'demo') return; const e = H[i].call; e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
-function say(t, k = '', d = 1.1) { if (mode === 'demo') return; $('#say').innerHTML = `<b class="${k}" style="--d:${d}s"></b>`; $('#say b').textContent = t; }
+function say(t, k = '', d = 1.1) { if (mode === 'demo' && !/다시/.test(t)) return; $('#say').innerHTML = `<b class="${k}" style="--d:${d}s"></b>`; $('#say b').textContent = t; }
 function flash(a, c = '#fff', ms = 160) { if (calm) return; $('#flash').animate([{ opacity: a, background: c }, { opacity: 0, background: c }], { duration: ms, easing: 'ease-out' }); }
 const bump = v => { shake = Math.max(shake, calm ? v * .25 : v); };
 
