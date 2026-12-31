@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>혈투</title>
+<meta name="claude:search" content="혈투: 영화 같은 3D 무술 대전 게임. 태권도, 택견, 쿵푸, 무에타이, 킥복싱, 복싱, 프로레슬링, 카포에라 고수 8명 중 하나를 골라 비 오는 뒷골목, 지하 격투장, 눈 내린 궁궐, 노을 진 옥상에서 1대1로 싸운다. 맞은 자리에 멍과 피가 남고, 서로 동시에 때리면 난타전이 벌어진다. 컴퓨터 상대, 2인 대전, 연습 모드. Cinematic Korean 3D martial arts fighting game in the browser.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+<canvas id="view" aria-label="대전 화면"></canvas>
+<div id="wipe"></div>
+
+<section id="load" class="scr on"><h1>혈투</h1><div class="bar"><i id="loadbar"></i></div><p id="loadmsg">무대에 불을 켜는 중</p></section>
+
+<section id="title" class="scr">
+  <div class="logo"><h1>혈투</h1><p>여덟 무술, 규칙은 하나.<br>먼저 쓰러지는 쪽이 진다.</p></div>
+  <nav id="menu">
+    <button class="nav big" data-mode="arcade">여덟 번의 밤<small>일곱 상대를 차례로 꺾는다</small></button>
+    <button class="nav big" data-mode="cpu">한판 승부<small>컴퓨터와 대전</small></button>
+    <button class="nav big" data-mode="two">둘이서<small>한 키보드로 대전</small></button>
+    <button class="nav big" data-mode="train">연습<small>기술과 연속기 익히기</small></button>
+    <div class="row"><button class="nav sm" id="btnHow">조작법</button><button class="nav sm" id="btnDiff">난이도 보통</button><button class="nav sm" id="btnGore">피 표현 켬</button><button class="nav sm" id="btnSnd">소리 켬</button><button class="nav sm" id="btnFull" hidden>전체 화면</button></div>
+  </nav>
+</section>
+
+<section id="select" class="scr">
+  <header><button class="nav sm back">뒤로</button><h2 id="selttl">캐릭터 선택</h2></header>
+  <div class="info L" id="infL"></div><div class="info R" id="infR"></div>
+  <div id="grid"></div><div id="stages"></div>
+</section>
+
+<section id="hud">
+  <div class="side L"><div class="pt"><img alt=""></div><div class="bars"><div class="nm"><b></b><span class="pips"></span></div><div class="hp"><i class="lag"></i><i class="now"></i></div><div class="ki"><i></i><i></i></div><div class="call"></div></div></div>
+  <button id="clock" aria-label="일시정지"><b>60</b><small>멈춤</small></button>
+  <div class="side R"><div class="pt"><img alt=""></div><div class="bars"><div class="nm"><b></b><span class="pips"></span></div><div class="hp"><i class="lag"></i><i class="now"></i></div><div class="ki"><i></i><i></i></div><div class="call"></div></div></div>
+  <div class="combo L"><b></b><span></span><small></small></div><div class="combo R"><b></b><span></span><small></small></div>
+  <div id="mash">손이나 발을 연타!</div><div id="tip"></div>
+</section>
+<div id="say"></div>
+<div id="cut"><i></i><i></i><img alt=""><div><small></small><b></b></div></div>
+<div id="pad"><div id="stick"><div class="base"><i></i></div></div><div id="btns"><button data-b="g" class="g">가드</button><button data-b="p" class="p">손</button><button data-b="k" class="k">발</button><button data-b="t" class="t">잡기</button><button data-b="s" class="s">필살</button></div></div>
+
+<section id="pause" class="scr dim"><div class="box"><h2>잠깐 멈춤</h2><button class="nav" id="pGo">계속하기</button><button class="nav" id="pMoves">기술표</button><button class="nav" id="pDummy">상대 행동: 가만히</button><button class="nav" id="pGore">피 표현 켬</button><button class="nav" id="pSnd">소리 켬</button><button class="nav" id="pSel">캐릭터 다시 고르기</button><button class="nav" id="pHome">처음으로</button></div></section>
+<section id="moves" class="scr dim"><div class="box wide"><header><h2 id="mvttl"></h2><button class="nav sm" id="mvBack">닫기</button></header><div id="mvlist"></div></div></section>
+<section id="how" class="scr dim"><div class="box wide"><header><h2>조작법</h2><button class="nav sm" id="howBack">닫기</button></header>
+  <div class="keys"><div><b>← →</b>이동 <span>두 번 치면 돌진, 뒤로 빠지기</span></div><div><b>↑</b>점프 <span>톡 치면 옆으로 피하기</span></div><div><b>↓</b>앉기 <span>상단 공격을 피한다</span></div><div><b>S</b>손</div><div><b>D</b>발</div><div><b>A</b>가드 <span>맞기 직전에 누르면 흘려 막고 반격 기회</span></div><div><b>F</b>잡기 <span>가드하는 상대에게. 잡히면 바로 F로 풀기</span></div><div><b>Space</b>필살 <span>기 1칸은 ↓와 함께, 2칸이면 초필살기</span></div></div>
+  <ul><li>손만 연타해도 연속기가 나갑니다. 방향키와 섞으면 다른 기술이 됩니다.</li><li>서로 동시에 때리면 <b>난타전</b>이 벌어집니다. 손이나 발을 더 많이 두드린 쪽이 마지막 한 방을 넣습니다.</li><li>↘손이나 ↘발로 띄운 뒤 계속 때리면 공중 연속기입니다.</li><li>맞는 도중에 기가 1칸 있으면 필살로 밀쳐 냅니다.</li><li>하단 공격은 앉아서 가드(↓와 A), 중단은 서서 가드합니다.</li></ul>
+  <p>둘이서 할 때 1P는 WASD와 F 손, G 발, H 가드, T 잡기, Y 필살. 2P는 방향키와 , 손, . 발, / 가드, ; 잡기, ' 필살입니다. 휴대폰에서는 화면 버튼이 나오고, 게임패드도 됩니다.</p></div></section>
+<section id="result" class="scr"><div class="rbox"><img id="rimg" alt=""><div><small id="rsub"></small><h2 id="rttl"></h2><p id="rline"></p><div class="row" id="rbtn"></div></div></div></section>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
