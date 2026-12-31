@@ -50,7 +50,7 @@ class Trail { // 손발이 지나간 자리의 옅은 잔상
   }
 }
 const ta = new V(), tb = new V(), crv = (a, b, c, d, t, o) => { for (const k of ['x', 'y', 'z']) o[k] = .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); return o; };
-const mt = new T.Matrix4(), pv = new V(), qt = new T.Quaternion(), eu = new T.Euler(), sv = new V(), BLOOD = [.30, .008, .008], SWEAT = [1, 1.1, 1.25];
+const mt = new T.Matrix4(), pv = new V(), qt = new T.Quaternion(), eu = new T.Euler(), sv = new V(), BLOOD = [.46, .010, .009], SWEAT = [1, 1.1, 1.25];
 export class FX {
   constructor(scene) {
     this.group = new T.Group(); scene.add(this.group); (scene.userData.noMirror ||= []).push(this.group); const tex = atlas(); this.stage = null; this.gore = 1; this.lit = [1, 1, 1]; this.add = new Pool(420, true, tex, () => {}); this.nor = new Pool(620, false, tex, p => { this.stage?.gore.drop(p.x, p.z, p.s0 * R(.35, .6), p.vx * .5, p.vz * .5); }); this.group.add(this.nor.mesh, this.add.mesh); this.trails = Array.from({ length: 4 }, () => { const t = new Trail(); this.group.add(t.mesh); return t; });
@@ -60,9 +60,9 @@ export class FX {
   clear() { this.add.list.length = 0; this.nor.list.length = 0; this.db.length = 0; this.deb.count = 0; this.trails.forEach(t => { t.pts.length = 0; }); }
   p(o) { (o.nor ? this.nor : this.add).put({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: .4, s0: .2, s1: 0, r: R(6.28), cell: GLOW, a: 1, ...o, c: o.c || [1, 1, 1] }); }
   blood(x, y, z, dx, dz, k = 1) { // 핏방울 + 안개. k 세기
-    if (!this.gore) { this.sweat(x, y, z, dx, dz, k); return; } const n = Math.round(7 + 22 * k); const B = BLOOD.map((v, i) => v * (.55 + this.lit[i] * 1.1));
-    for (let i = 0; i < n; i++) { const s = R() ** 2, v = R(1.2, 5.6) * (.6 + k * .5), a = R(-.75, .75); const c = Math.cos(a), q = Math.sin(a); this.p({ nor: 1, wet: 1, x: x + R(-.04, .04), y: y + R(-.04, .04), z: z + R(-.04, .04), vx: (dx * c - dz * q) * v, vy: R(-.6, 3) * (.6 + k * .4), vz: (dz * c + dx * q) * v, g: 9.8, drag: .7, life: 2.2, hold: .95, s0: .010 + s * .03 * (.7 + k * .5), s1: .010 + s * .026, cell: DROP, str: R(1.5, 5), c: B }); }
-    for (let i = 0; i < 2 + k * 3; i++) this.p({ nor: 1, x, y, z, vx: dx * R(.4, 2.6), vy: R(-.2, .8), vz: dz * R(.4, 2.6), drag: 5, g: 1.4, life: R(.16, .34), s0: .1, s1: .28 + k * .3, cell: MIST, a: .55, c: B, vr: R(-1, 1) });
+    if (!this.gore) { this.sweat(x, y, z, dx, dz, k); return; } const n = Math.round(12 + 40 * k); const B = BLOOD.map((v, i) => v * (.55 + this.lit[i] * 1.1));
+    for (let i = 0; i < n; i++) { const s = R() ** 2, v = R(1.2, 5.6) * (.6 + k * .5), a = R(-.75, .75); const c = Math.cos(a), q = Math.sin(a); this.p({ nor: 1, wet: 1, x: x + R(-.04, .04), y: y + R(-.04, .04), z: z + R(-.04, .04), vx: (dx * c - dz * q) * v, vy: R(-.6, 3) * (.6 + k * .4), vz: (dz * c + dx * q) * v, g: 9.8, drag: .7, life: 2.2, hold: .95, s0: .013 + s * .046 * (.7 + k * .5), s1: .012 + s * .04, cell: DROP, str: R(1.5, 5), c: B }); }
+    for (let i = 0; i < 3 + k * 5; i++) this.p({ nor: 1, x, y, z, vx: dx * R(.4, 2.6), vy: R(-.2, .8), vz: dz * R(.4, 2.6), drag: 5, g: 1.4, life: R(.2, .42), s0: .12, s1: .34 + k * .36, cell: MIST, a: .8, c: B, vr: R(-1, 1) });
   }
   drip(x, y, z) { if (this.gore) this.p({ nor: 1, wet: 1, x, y, z, vx: R(-.2, .2), vy: 0, vz: R(-.2, .2), g: 9.8, life: 2, hold: .95, s0: .02, s1: .02, cell: DROP, str: 2, c: BLOOD.map((v, i) => v * (.55 + this.lit[i])) }); }
   sweat(x, y, z, dx, dz, k = 1) { for (let i = 0; i < 8 + 12 * k; i++) { const v = R(1, 5) * (.6 + k * .5); this.p({ x, y, z, vx: dx * v + R(-1.4, 1.4), vy: R(-.4, 3), vz: dz * v + R(-1.4, 1.4), g: 9, drag: 1.2, life: R(.25, .6), s0: R(.006, .016), s1: .005, cell: GLOW, str: R(2, 6), a: .7, c: SWEAT }); } }

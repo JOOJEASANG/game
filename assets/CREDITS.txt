@@ -1,4 +1,4 @@
-캐릭터 모델에 쓴 자료의 출처
+자료의 출처
 
 1. MakeHuman 기본 인체, 체형 변형값, 머리카락, 눈썹, 속눈썹
    https://github.com/makehumancommunity/makehuman
@@ -7,6 +7,9 @@
 2. ara3d-data 1.4.0 (피부, 머리카락, 눈 그림)
    https://www.npmjs.com/package/ara3d-data
    MakeHuman 에서 나온 자료 묶음. 라이선스: CC0 1.0 Universal
+
+3. 글꼴 (필요한 글자만 추려서 담음). 라이선스: SIL Open Font License 1.1 (https://openfontlicense.org)
+   East Sea Dokdo (YoonDesign), Black Han Sans (Zess Type), Gothic A1 (Hanyang I&C)
 
 CC0 자료는 누구나 고쳐 쓰고 상업적으로도 쓸 수 있으며 출처 표시 의무가 없습니다. 고마운 마음으로 적어 둡니다.
 만든 분들: Data Collection AB, Joel Palmius, Jonas Hauquier

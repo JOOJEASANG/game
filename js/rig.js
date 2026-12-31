@@ -6,6 +6,8 @@ const m4 = new M4(), vx = new V(), vy = new V(), vz = new V();
 function frame(y, z, out) { vy.copy(y).normalize(); vx.crossVectors(vy, z).normalize(); vz.crossVectors(vx, vy); return out.setFromRotationMatrix(m4.makeBasis(vx, vy, vz)); }
 const q0 = new Q(), q1 = new Q(), q2 = new Q(), q3 = new Q(), t0 = new V(), t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), t5 = new V(), pel = new V(), rq = new Q(), cq = new Q(), hq = new Q();
 
+const c0 = new Q(), c1 = new V(), c2 = new V(), c3 = new V(), c4 = new V(), c5 = new V(), c6 = new V();
+
 export class Rig {
   constructor(names, joints) {
     this.names = names; const J = this.J = {}; for (const k in joints) J[k] = new V(...joints[k]); this.pos = {}; this.q = {}; this.bp = {}; this.bq = {}; for (const b of names) { this.pos[b] = new V(); this.q[b] = new Q(); this.bp[b] = new V(); this.bq[b] = new Q(); }
@@ -28,6 +30,14 @@ export class Rig {
     const a = (L.l1 * L.l1 - L.l2 * L.l2 + len * len) / (2 * len), h = Math.sqrt(Math.max(0, L.l1 * L.l1 - a * a)), mid = this.mid = (this.mid || new V()).copy(root).addScaledVector(dir, a).addScaledVector(pp, h), end = this.end = (this.end || new V()).copy(root).addScaledVector(dir, len), z = t4.crossVectors(pp, t5.copy(dir).negate()).multiplyScalar(sg);
     const [A1, A2, B1, B2] = A.map(b => b + s); this.pos[A1].copy(root); this.pos[A2].copy(root); this.pos[B1].copy(mid); this.pos[B2].copy(mid); frame(t5.subVectors(root, mid), z, this.q[A2]); frame(t5.subVectors(mid, end), z, this.q[B1]); return want;
   }
+  // 팔꿈치가 가슴을 뚫고 들어가면, 어깨와 손을 잇는 축을 따라 몸 바깥으로 돌려 뺀다
+  clear(root, tgt, pole, L, cq, g) {
+    const dir = c1.subVectors(tgt, root), full = L.l1 + L.l2, len = cl(dir.length() || 1e-4, Math.abs(L.l1 - L.l2) + .07, full - .003); dir.normalize(); const pp = c2.copy(pole).addScaledVector(dir, -pole.dot(dir)); if (pp.lengthSq() < 1e-6) return pole; pp.normalize();
+    const a = (L.l1 * L.l1 - L.l2 * L.l2 + len * len) / (2 * len), h = Math.sqrt(Math.max(0, L.l1 * L.l1 - a * a)), iq = c0.copy(cq).invert(), S = c3.subVectors(root, this.pos.chest).applyQuaternion(iq), D0 = c4.copy(dir).applyQuaternion(iq), P0 = c5.copy(pp).applyQuaternion(iq), N = c6.crossVectors(D0, P0), sg = N.z * g - N.y * .7 > 0 ? 1 : -1;
+    const out = t => { const c = Math.cos(t) * h, s = Math.sin(t) * h * sg, x = D0.x * a + P0.x * c + N.x * s, z = D0.z * a + P0.z * c + N.z * s; let m = 9; for (const k of [.55, 1]) { const X = (S.x + x * k - .02) / (.125 + .035 * k), Z = (S.z + z * k) * g / (.155 + .03 * k); m = Math.min(m, Z > 0 || k < 1 ? X * X + Z * Z : X * X); } return m; };
+    if (out(0) >= 1) return pole; let lo = 0, hi = -1; for (let t = .16; t < 2.6; t += .16) if (out(t) >= 1) { hi = t; break; } else lo = t; if (hi < 0) { let b = -1; for (let t = 0; t < 2.6; t += .16) { const q = out(t); if (q > b) { b = q; hi = t; } } lo = hi; } for (let i = 0; i < 5 && hi > lo; i++) { const m = (lo + hi) / 2; if (out(m) >= 1) hi = m; else lo = m; }
+    return pole.copy(pp).applyAxisAngle(dir, hi * sg);
+  }
   swing(b, base, dirBind, a, b2, k) { // 비틀림 없는 회전과 섞어 어깨, 고관절이 꼬이지 않게
     t5.subVectors(b, a).normalize().applyQuaternion(q3.copy(base).invert()); q0.setFromUnitVectors(dirBind, t5); this.q[b2].copy(base).multiply(q0).multiply(this.bq[b2]); this.q[b2].slerp(this.q[k[0]], k[1]);
   }
@@ -40,7 +50,7 @@ export class Rig {
       // 팔: 뻗을수록 어깨가 따라 나간다
       const sh = this.sh = (this.sh || new V()).copy(L.arm.off).applyQuaternion(cq).add(X.chest), tg = this.tg = (this.tg || new V()).set(p[h], p[h + 1] + .015, p[h + 2]).applyQuaternion(rq).add(X.pelvis), d = t0.subVectors(tg, sh), r = d.length() / (L.arm.l1 + L.arm.l2); d.normalize(); const ld = t1.copy(d).applyQuaternion(q0.copy(cq).invert()), k = ss(.62, 1.12, r) * .062; ld.multiplyScalar(k); ld.y += .05 * cl(t2.copy(d).applyQuaternion(q0).y) + .0; ld.z -= g * .01 * ss(.8, 1.1, r); sh.add(ld.applyQuaternion(cq)); X['cl' + s].copy(L.cla).applyQuaternion(cq).add(X.chest);
       t5.subVectors(sh, X['cl' + s]).normalize().applyQuaternion(q0.copy(cq).invert()); R['cl' + s].copy(cq).multiply(q1.setFromUnitVectors(L.clv, t5));
-      const w = this.limb(sh, tg, t0.set(p[e], p[e + 1], p[e + 2]).applyQuaternion(cq), L.arm, -1, s, ['ua', 'ub', 'fa', 'fb']); this.swing(X['fa' + s], cq, L.arm.dir, sh, 'ua' + s, ['ub' + s, .4]);
+      const w = this.limb(sh, tg, this.clear(sh, tg, t0.set(p[e], p[e + 1], p[e + 2]).applyQuaternion(cq), L.arm, cq, g), L.arm, -1, s, ['ua', 'ub', 'fa', 'fb']); this.swing(X['fa' + s], cq, L.arm.dir, sh, 'ua' + s, ['ub' + s, .4]);
       const hv = o['h' + lo], ext = hv && hv.tw !== undefined ? hv.tw : ss(.84, 1, w) * 82, a = L.psi - (L.flex + L.pr * ext * D); let tw = Math.atan2(Math.sin(a), Math.cos(a)); const fa = R['fa' + s]; R['fb' + s].copy(fa).multiply(q0.setFromAxisAngle(AY, tw * .55)); const ha = R['ha' + s].copy(fa).multiply(q0.setFromAxisAngle(AY, tw)); X['ha' + s].copy(this.end);
       if (hv && hv.bend) { const c = Math.cos(-L.psi), sn = Math.sin(-L.psi); ha.multiply(q0.setFromAxisAngle(t5.set(c, 0, -sn), hv.bend * D * g)); }
       this.tip[lo + 'h'].set(0, -L.hand, 0).applyQuaternion(ha).add(this.end); this.tip[lo + 'e'].copy(X['fa' + s]);

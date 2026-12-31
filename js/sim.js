@@ -345,7 +345,8 @@ export class Sim {
       if (st.end && S.h === n) { S.rel = 1; const slam = st.v === 'slam'; d.set('air'); d.react = 'air'; d.y = Math.max(d.y, .1); d.vy = slam ? .1 : .13; d.vx = dx * (slam ? .05 : .2); d.vz = dz * (slam ? .05 : .2); d.spin = 1; d.flip = 0; d.v0 = d.vy; if (d.hp <= 0) this.finish('ko'); }
     }
     if (S.rel) { this.move(d); d.t = S.st; if (d.state === 'splat') { d.t = 0; } }
-    else { const goal = st.vy !== undefined && S.h > 0 ? st.vy : S.vy0; d.y = lerp(d.y, goal, .14); }
+    else { const goal = st.vy !== undefined && S.h > 0 ? st.vy : st.end && S.st > s * .35 ? Math.min(S.vy0, st.ay || .3) : S.vy0; // 마지막 한 방은 떨어지는 상대를 주먹 높이에서 받아친다
+      d.y = lerp(d.y, goal, .14); }
     if (S.st >= s + ac + r) {
       if (S.n + 1 >= S.u.s.length) { this.script = null; a.vx = a.vz = 0; a.sc = null; d.sv = null; if (a.y > 0) { a.set('jump'); a.t = 10; a.vy = 0; } else a.set('idle'); d.inv = 0; if (!S.rel) this.toDown(d); return; }
       S.n++; S.st = 0; S.h = 0;

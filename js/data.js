@@ -7,7 +7,7 @@ const M = (nm, c, lv, d, f, o = {}) => ({ nm, c, lv, d, f, ha: 4, ba: -4, kb: .0
 
 export const ROSTER = [
   {
-    id: 'taeo', name: '태오', idle: 'hop', style: '태권도', tag: '한 발로 끝내는 국가대표 출신', line: '한 발이면 충분해.', hp: 175, spd: 1.06, pow: 1, scale: 1, color: '#2f7bff', alt: '#c02b3a',
+    id: 'taeo', name: '태오', idle: 'hop', style: '태권도', tag: '한 발로 끝내는 국가대표 출신', line: '한 발이면 충분해.', hp: 226, spd: 1.06, pow: 1.06, scale: 1, color: '#2f7bff', alt: '#c02b3a',
     stat: [3, 5, 4], br: ['jab', 'mid', 'cross', 'swL', 'midL', 'hookK'], fin: 'k540', win: 'fist', st: { yaw: 62, y: -.09, ben: 4, lh: [.38, 1.24, -.02], rh: [.14, 1.1, .2], lf: [.3, .01, -.06], rf: [-.32, .04, .08] },
     throws: ['shoulder', 'kickoff'], tn: ['업어치기', '배차기 던지기'],
     moves: {
@@ -45,7 +45,7 @@ export const ROSTER = [
       { c: 'k540', f: [24, 8, 20], r: .95, v: 'air1', vy: 1.1, ay: .35, d: 28, end: 1, slow: 1, cam: [40, -8, 3.6] }] },
   },
   {
-    id: 'dam', name: '이담', idle: 'pum', hands: { l: { bend: -18 }, r: { bend: -18 } }, style: '택견', tag: '능청이다 번개처럼 찬다', line: '이크, 에크!', hp: 168, spd: 1.12, pow: .97, scale: .97, color: '#3a6ea8', alt: '#a0303a',
+    id: 'dam', name: '이담', idle: 'pum', hands: { l: { bend: -18 }, r: { bend: -18 } }, style: '택견', tag: '능청이다 번개처럼 찬다', line: '이크, 에크!', hp: 224, spd: 1.12, pow: 1.1, scale: .97, color: '#3a6ea8', alt: '#a0303a',
     stat: [3, 5, 5], br: ['jjae', 'palm', 'mid', 'swL', 'ttan', 'cres'], fin: 'dubal', win: 'bow', st: { yaw: 26, y: -.1, ben: 5, lh: [.46, 1.06, -.26], rh: [.3, 1.12, .28], lf: [.22, 0, -.16], rf: [-.22, 0, .16] },
     throws: ['kickoff', 'shoulder'], tn: ['덜미걸이', '낚시걸이 메치기'],
     moves: {
@@ -82,7 +82,7 @@ export const ROSTER = [
       { c: 'dubal', f: [9, 10, 6], r: 1, v: 'air0', vy: 1.1, d: 12, mh: 2, cam: [95, -6, 3] }, { c: 'tornado', f: [24, 8, 24], r: .98, v: 'air1', vy: 1.1, ay: .5, d: 28, end: 1, slow: 1, cam: [42, -8, 3.4] }] },
   },
   {
-    id: 'mujin', name: '무진', idle: 'flow', hands: { l: { bend: -46 }, r: { bend: -30 } }, style: '쿵푸', tag: '비단 소매 속의 철장', line: '물은 바위도 뚫지.', hp: 170, spd: 1.08, pow: 1, scale: .99, color: '#c9862f', alt: '#a02a2a',
+    id: 'mujin', name: '무진', idle: 'flow', hands: { l: { bend: -46 }, r: { bend: -30 } }, style: '쿵푸', tag: '비단 소매 속의 철장', line: '물은 바위도 뚫지.', hp: 226, spd: 1.08, pow: 1.13, scale: .99, color: '#c9862f', alt: '#a02a2a',
     stat: [4, 4, 5], br: ['palm', 'swL', 'cross', 'elbR', 'jab', 'bfist'], fin: 'palm2', win: 'bow', st: { yaw: 34, y: -.17, lh: [.62, 1.34, -.02], rh: [.28, 1.04, .14], lf: [.34, 0, -.06], rf: [-.32, 0, .18] },
     throws: ['shoulder', 'kickoff'], tn: ['어깨 메치기', '밟고 차기'],
     moves: {
@@ -118,7 +118,7 @@ export const ROSTER = [
       { c: 'palm2', f: [28, 6, 28], r: 1.02, v: 'air1', vy: .5, d: 28, end: 1, slow: 1, cam: [30, 2, 3] }] },
   },
   {
-    id: 'tawan', name: '타완', idle: 'ram', style: '무에타이', tag: '팔꿈치와 무릎의 왕', line: '무릎은 거짓말을 하지 않는다.', hp: 180, spd: 1, pow: 1.06, scale: .97, color: '#ff5a1f', alt: '#1f8f5a',
+    id: 'tawan', name: '타완', idle: 'ram', style: '무에타이', tag: '팔꿈치와 무릎의 왕', line: '무릎은 거짓말을 하지 않는다.', hp: 217, spd: 1, pow: 1.04, scale: .97, color: '#ff5a1f', alt: '#1f8f5a',
     stat: [5, 3, 4], br: ['elbR', 'knee', 'elbL', 'cross', 'elbUp', 'low'], fin: 'fknee', win: 'bow', st: { yaw: 32, y: -.03, ben: 6, lh: [.42, 1.46, -.12], rh: [.28, 1.46, .14], lf: [.22, .03, -.1], rf: [-.24, 0, .16] },
     throws: ['knees', 'slam'], tn: ['목잡고 무릎차기', '들어 메치기'],
     moves: {
@@ -155,7 +155,7 @@ export const ROSTER = [
       { c: 'elbUp', f: [9, 5, 8], r: .7, v: 'air0', vy: 1.2, d: 8, cam: [90, -8, 2.8] }, { c: 'fknee', f: [24, 8, 30], r: .95, ay: .75, v: 'air1', vy: 1.25, d: 30, end: 1, slow: 1, cam: [50, -12, 3.2] }] },
   },
   {
-    id: 'leon', name: '레온', idle: 'box', style: '킥복싱', tag: '거리에서 배운 콤비네이션', line: '벌써 끝이야?', hp: 176, spd: 1.06, pow: 1.02, scale: 1.02, color: '#c8b89a', alt: '#a83a24',
+    id: 'leon', name: '레온', idle: 'box', style: '킥복싱', tag: '거리에서 배운 콤비네이션', line: '벌써 끝이야?', hp: 198, spd: 1.06, pow: 0.95, scale: 1.02, color: '#c8b89a', alt: '#a83a24',
     stat: [4, 4, 4], br: ['jab', 'hookR', 'low', 'cross', 'knee', 'hookL'], fin: 'hookK', win: 'fist', st: { yaw: 36, y: -.07, ben: 9, lh: [.38, 1.43, -.1], rh: [.22, 1.4, .12], lf: [.24, .01, -.12], rf: [-.26, .03, .16] },
     throws: ['knees', 'shoulder'], tn: ['클린치 무릎', '허리 메치기'],
     moves: {
@@ -191,7 +191,7 @@ export const ROSTER = [
       { c: 'knee', f: [9, 5, 8], r: .8, v: 'air0', vy: .8, d: 8, cam: [95, -4, 2.6] }, { c: 'hookK', f: [24, 8, 26], r: 1, v: 'air1', vy: .9, ay: .2, d: 30, end: 1, slow: 1, cam: [45, -8, 3.2] }] },
   },
   {
-    id: 'max', name: '맥스', idle: 'box', style: '복싱', tag: '멈추지 않는 주먹', line: '종 치기 전에 끝난다.', hp: 180, spd: 1.04, pow: 1.04, scale: 1.05, color: '#f0a51c', alt: '#3148c8',
+    id: 'max', name: '맥스', idle: 'box', style: '복싱', tag: '멈추지 않는 주먹', line: '종 치기 전에 끝난다.', hp: 206, spd: 1.04, pow: 0.98, scale: 1.05, color: '#f0a51c', alt: '#3148c8',
     stat: [5, 4, 3], br: ['jab', 'hookL', 'bodyR', 'hookR', 'bodyL', 'upR'], fin: 'smash', win: 'fist', st: { yaw: 40, y: -.1, ben: 14, lh: [.36, 1.4, -.1], rh: [.24, 1.38, .1], lf: [.24, .02, -.12], rf: [-.24, .03, .15] },
     throws: ['slam', 'knees'], tn: ['클린치 메치기', '클린치 연타'],
     moves: {
@@ -226,7 +226,7 @@ export const ROSTER = [
       { c: 'smash', f: [28, 6, 34], r: .8, v: 'air0', vy: 1.4, d: 28, end: 1, slow: 1, cam: [78, -14, 2.8] }] },
   },
   {
-    id: 'volkan', name: '볼칸', idle: 'bear', style: '프로레슬링', tag: '맞아도 멈추지 않는 거인', line: '땅이 너를 기다린다!', hp: 215, spd: .84, pow: 1.18, scale: 1.12, color: '#d8321e', alt: '#5a2fb0',
+    id: 'volkan', name: '볼칸', idle: 'bear', style: '프로레슬링', tag: '맞아도 멈추지 않는 거인', line: '땅이 너를 기다린다!', hp: 214, spd: .84, pow: 0.94, scale: 1.12, color: '#d8321e', alt: '#5a2fb0',
     stat: [5, 2, 4], br: ['chop', 'hbutt', 'bodyL', 'jab', 'hammer', 'knee'], fin: 'lariat', win: 'roar', st: { yaw: 22, y: -.11, ben: 18, lh: [.52, 1.2, -.3], rh: [.42, 1.16, .32], lf: [.24, 0, -.2], rf: [-.24, 0, .22] },
     throws: ['suplex', 'swing'], tn: ['저먼 수플렉스', '자이언트 스윙'],
     moves: {
@@ -260,7 +260,7 @@ export const ROSTER = [
       { c: 'hammer', f: [30, 6, 34], r: .95, v: 'slam', vy: 0, d: 34, end: 1, slow: 1, sh: 1, cam: [35, 8, 3.8] }] },
   },
   {
-    id: 'luna', name: '루나', idle: 'ginga', style: '카포에라', tag: '춤추듯 다가와 칼처럼 찬다', line: '리듬을 놓치면 끝이야.', hp: 165, spd: 1.1, pow: .97, scale: .95, color: '#ff3d9a', alt: '#25b7e8',
+    id: 'luna', name: '루나', idle: 'ginga', style: '카포에라', tag: '춤추듯 다가와 칼처럼 찬다', line: '리듬을 놓치면 끝이야.', hp: 215, spd: 1.1, pow: 1.07, scale: .95, color: '#ff3d9a', alt: '#25b7e8',
     stat: [3, 5, 5], br: ['swL', 'mart', 'elbL', 'jab', 'cres', 'armad'], fin: 'tornado', win: 'hip', st: { yaw: 46, y: -.1, sid: 4, lh: [.4, 1.18, -.2], rh: [.02, 1.2, .3], lf: [.26, .02, -.18], rf: [-.28, 0, .2] },
     throws: ['kickoff', 'shoulder'], tn: ['텀블링 차기', '스텝 메치기'],
     moves: {
